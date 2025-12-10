@@ -24,6 +24,9 @@ export default function AiDocFiller() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [jobToDelete, setJobToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteDocumentModalOpen, setDeleteDocumentModalOpen] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState(null);
+  const [deletingDocument, setDeletingDocument] = useState(false);
 
   const handleUploadSuccess = (doc) => {
     console.log('Document uploaded:', doc);
@@ -240,6 +243,42 @@ export default function AiDocFiller() {
     setJobToDelete(null);
   };
 
+  const handleDeleteDocumentClick = (e, doc) => {
+    e.stopPropagation(); // Prevent document selection
+    setDocumentToDelete(doc);
+    setDeleteDocumentModalOpen(true);
+  };
+
+  const handleDeleteDocumentConfirm = async () => {
+    if (!documentToDelete) return;
+
+    setDeletingDocument(true);
+    try {
+      await documentAPI.delete(documentToDelete.id);
+      
+      // If deleted document was the currently selected one, reset
+      if (document && document.id === documentToDelete.id) {
+        handleReset();
+      }
+      
+      // Refresh documents list
+      await fetchDocuments();
+      
+      setDeleteDocumentModalOpen(false);
+      setDocumentToDelete(null);
+    } catch (err) {
+      console.error('Failed to delete document:', err);
+      // You could add error toast/notification here
+    } finally {
+      setDeletingDocument(false);
+    }
+  };
+
+  const handleDeleteDocumentCancel = () => {
+    setDeleteDocumentModalOpen(false);
+    setDocumentToDelete(null);
+  };
+
   const handleShowOriginal = () => {
     setSelectedJobId(null);
   };
@@ -343,22 +382,33 @@ export default function AiDocFiller() {
                 ) : (
                   <div className="space-y-2">
                     {uploadedDocuments.map((doc) => (
-                      <button
+                      <div
                         key={doc.id}
-                        onClick={() => handleSelectDocument(doc)}
-                        className="w-full flex items-center gap-3 p-3 text-left border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        className="w-full flex items-center gap-3 p-3 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                       >
-                        <File className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 dark:text-white truncate">
-                            {doc.original_filename}
-                          </p>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {doc.total_pages} page{doc.total_pages !== 1 ? 's' : ''} • 
-                            {' '}{new Date(doc.uploaded_at).toLocaleDateString()}
-                          </p>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => handleSelectDocument(doc)}
+                          className="flex-1 flex items-center gap-3 text-left min-w-0"
+                        >
+                          <File className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-gray-900 dark:text-white truncate">
+                              {doc.original_filename}
+                            </p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                              {doc.total_pages} page{doc.total_pages !== 1 ? 's' : ''} • 
+                              {' '}{new Date(doc.uploaded_at).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </button>
+                        <button
+                          onClick={(e) => handleDeleteDocumentClick(e, doc)}
+                          className="flex items-center justify-center gap-2 px-2 py-1.5 text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors flex-shrink-0"
+                          title="Delete document"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -550,7 +600,7 @@ export default function AiDocFiller() {
           </div>
         )}
 
-        {/* Delete Confirmation Modal */}
+        {/* Delete Job Confirmation Modal */}
         <ConfirmationModal
           isOpen={deleteModalOpen}
           title="Delete Job"
@@ -559,6 +609,18 @@ export default function AiDocFiller() {
           cancelText="Cancel"
           onConfirm={handleDeleteConfirm}
           onCancel={handleDeleteCancel}
+          variant="danger"
+        />
+
+        {/* Delete Document Confirmation Modal */}
+        <ConfirmationModal
+          isOpen={deleteDocumentModalOpen}
+          title="Delete Document"
+          message="Are you sure you want to delete this document? This will also delete all associated processing jobs and output files. This action cannot be undone."
+          confirmText={deletingDocument ? 'Deleting...' : 'Delete'}
+          cancelText="Cancel"
+          onConfirm={handleDeleteDocumentConfirm}
+          onCancel={handleDeleteDocumentCancel}
           variant="danger"
         />
     </div>
