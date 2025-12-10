@@ -29,7 +29,7 @@ class Document(BeanieDocument):
         return f"{self.original_filename} ({self.total_pages} pages)"
 
 
-class ProcessingJob(BeanieDocument):
+class ProcessedDocuments(BeanieDocument):
     """Track PDF processing jobs"""
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), alias="_id")

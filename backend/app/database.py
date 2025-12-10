@@ -5,7 +5,7 @@ Using PyMongo Async API (Motor is deprecated as of May 14, 2025)
 from pymongo import AsyncMongoClient
 from beanie import init_beanie
 from app.config import settings
-from app.models import Document, ProcessingJob
+from app.models import Document, ProcessedDocuments
 import logging
 import dns.resolver
 from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
@@ -101,7 +101,7 @@ async def init_db():
     # Beanie should work with AsyncMongoClient as it has a similar interface
     await init_beanie(
         database=client[settings.DATABASE_NAME],
-        document_models=[Document, ProcessingJob]
+        document_models=[Document, ProcessedDocuments]
     )
     
     logger.info(f"Initialized Beanie with database: {settings.DATABASE_NAME}")
