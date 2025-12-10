@@ -16,27 +16,29 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 - **pnpm** - Fast, disk space efficient package manager
 
 ### Backend
-- **Django 5.x** - Python web framework
-- **Django REST Framework** - API development
+- **FastAPI** - Modern Python web framework
+- **Beanie** - MongoDB ODM (Object Document Mapper)
+- **Pydantic** - Data validation and settings management
 - **Celery** - Asynchronous task processing
 - **Redis** - Message broker for Celery
 - **pypdf** (latest) - PDF manipulation and form field extraction
-- **OpenAI API (GPT-4o)** - AI-powered document analysis
+- **OpenAI API** - AI-powered document analysis
 - **uv** - Fast Python package installer and project manager
+- **PyMongo Async API** - MongoDB async driver
 
 ### Database & Infrastructure
-- **PostgreSQL 16** - Primary database (local)
-- **Redis** - Task queue and caching (local)
+- **MongoDB 6+** - NoSQL database (local or Atlas)
+- **Redis 7+** - Task queue and caching (local)
 
 ## Architecture
 
 ### System Flow
 ```
 1. User uploads PDF → Frontend
-2. PDF sent to Backend API → Django
+2. PDF sent to Backend API → FastAPI
 3. PDF stored locally → Media Storage
 4. Extract form fields → pypdf
-5. Analyze specified page → OpenAI GPT-4o Vision
+5. Analyze specified page → OpenAI API
 6. Generate field values → AI Processing
 7. Fill PDF form → pypdf
 8. Return completed PDF → User
@@ -55,9 +57,9 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 └─────────────────┬───────────────────────────────┘
                   │ REST API
 ┌─────────────────▼───────────────────────────────┐
-│           Django Backend                        │
+│           FastAPI Backend                       │
 │  ┌──────────────────────────────────────────┐  │
-│  │  API Layer (DRF)                         │  │
+│  │  API Layer (FastAPI)                     │  │
 │  │  - Upload Endpoint                        │  │
 │  │  - Processing Status                      │  │
 │  │  - Download Endpoint                      │  │
@@ -86,11 +88,10 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 └─────────────────┬───────────────────────────────┘
                   │
 ┌─────────────────▼───────────────────────────────┐
-│         PostgreSQL Database                     │
-│  - Document metadata                            │
-│  - Processing history                           │
+│         MongoDB Database                        │
+│  - Document metadata (documents collection)     │
+│  - Processing history (processed_documents)      │
 │  - Field mappings                               │
-│  - User sessions                                │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -402,7 +403,7 @@ pdf-form-filler/
 │   ├── apps/
 │   │   └── ai_doc_filler/       # Main app
 │   │       ├── __init__.py
-│   │       ├── models.py        # Document, ProcessingJob models
+│   │       ├── models.py        # Document, ProcessedDocuments models
 │   │       ├── serializers.py   # DRF serializers
 │   │       ├── views.py         # API endpoints
 │   │       ├── urls.py          # App URLs
@@ -974,291 +975,466 @@ if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 ```
 
-## Django Models
+## Beanie Models
 
 ```python
-# apps/ai_doc_filler/models.py
+# app/models.py
 
-from django.db import models
+from beanie import Document as BeanieDocument
+from pydantic import Field
+from datetime import datetime
+from typing import Optional, Literal
 import uuid
 
-class Document(models.Model):
+class Document(BeanieDocument):
     """PDF document metadata"""
     
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    original_filename = models.CharField(max_length=255)
-    file_path = models.CharField(max_length=500)
-    uploaded_at = models.DateTimeField(auto_now_add=True)
-    total_pages = models.IntegerField()
-    file_size = models.BigIntegerField()
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), alias="_id")
+    original_filename: str
+    file_path: str
+    uploaded_at: datetime = Field(default_factory=datetime.utcnow)
+    total_pages: int
+    file_size: int
     
-    class Meta:
-        db_table = 'documents'
-        ordering = ['-uploaded_at']
+    class Settings:
+        name = "documents"  # Collection name
+        indexes = [
+            [("uploaded_at", -1)],  # Descending index for ordering
+        ]
     
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.original_filename} ({self.total_pages} pages)"
 
 
-class ProcessingJob(models.Model):
+class ProcessedDocuments(BeanieDocument):
     """Track PDF processing jobs"""
     
-    STATUS_CHOICES = [
-        ('pending', 'Pending'),
-        ('processing', 'Processing'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
-    ]
-    
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='jobs')
-    page_number = models.IntegerField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()), alias="_id")
+    document_id: str  # Store document ID as string for Celery compatibility
+    page_number: int
+    status: Literal["pending", "processing", "completed", "failed"] = "pending"
     
     # Extracted fields
-    form_fields = models.JSONField(default=dict, blank=True)
+    form_fields: dict = Field(default_factory=dict)
     
     # AI-generated values
-    filled_values = models.JSONField(default=dict, blank=True)
+    filled_values: dict = Field(default_factory=dict)
     
     # Context provided by user
-    user_context = models.TextField(blank=True)
+    user_context: str = ""
     
     # Output
-    output_file_path = models.CharField(max_length=500, blank=True)
+    output_file_path: str = ""
     
     # Timestamps
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    completed_at: Optional[datetime] = None
     
     # Error tracking
-    error_message = models.TextField(blank=True)
+    error_message: str = ""
     
-    class Meta:
-        db_table = 'processed_documents'
-        ordering = ['-created_at']
+    class Settings:
+        name = "processed_documents"  # Collection name
+        indexes = [
+            [("created_at", -1)],  # Descending index for ordering
+            [("status", 1)],  # Index for filtering by status
+            [("document_id", 1)],  # Index for document lookups
+        ]
     
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Job {self.id} - {self.status}"
 ```
 
-## Serializers
+## Pydantic Schemas
 
 ```python
-# apps/ai_doc_filler/serializers.py
+# app/schemas.py
 
-from rest_framework import serializers
-from .models import Document, ProcessingJob
+from pydantic import BaseModel, computed_field
+from datetime import datetime
+from typing import Optional, Dict
 
-class DocumentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Document
-        fields = ['id', 'original_filename', 'uploaded_at', 'total_pages', 'file_size']
-        read_only_fields = ['id', 'uploaded_at']
-
-
-class ProcessingJobSerializer(serializers.ModelSerializer):
-    document = DocumentSerializer(read_only=True)
+class DocumentResponse(BaseModel):
+    """Document response schema"""
+    id: str
+    original_filename: str
+    file_path: str
+    uploaded_at: datetime
+    total_pages: int
+    file_size: int
     
-    class Meta:
-        model = ProcessingJob
-        fields = [
-            'id', 'document', 'page_number', 'status',
-            'form_fields', 'filled_values', 'user_context',
-            'output_file_path', 'created_at', 'updated_at',
-            'completed_at', 'error_message'
-        ]
-        read_only_fields = [
-            'id', 'status', 'form_fields', 'filled_values',
-            'output_file_path', 'created_at', 'updated_at',
-            'completed_at', 'error_message'
-        ]
+    @computed_field
+    @property
+    def file_url(self) -> str:
+        """Convert file_path to URL-accessible path"""
+        return f"/api/v1/documents/{self.id}/file/"
+    
+    class Config:
+        from_attributes = True
+
+
+class ProcessedDocumentsResponse(BaseModel):
+    """Processed documents response schema"""
+    id: str
+    document_id: str
+    page_number: int
+    status: str
+    form_fields: Dict = {}
+    filled_values: Dict = {}
+    user_context: str = ""
+    output_file_path: str = ""
+    created_at: datetime
+    updated_at: datetime
+    completed_at: Optional[datetime] = None
+    error_message: str = ""
+    
+    # Include nested document if needed
+    document: Optional[DocumentResponse] = None
+    
+    @computed_field
+    @property
+    def output_file_url(self) -> str:
+        """Convert output_file_path to URL-accessible path"""
+        return f"/api/v1/jobs/{self.id}/file/"
+    
+    class Config:
+        from_attributes = True
+
+
+class ProcessedDocumentsCreate(BaseModel):
+    """Processed documents creation schema"""
+    document_id: str
+    page_number: int
+    context: str = ""
+
+
+class ProcessedDocumentsWithDocument(ProcessedDocumentsResponse):
+    """Processed documents response with nested document"""
+    document: DocumentResponse
+
+
+class ProcessedDocumentsUpdate(BaseModel):
+    """Processed documents update schema for updating filled_values"""
+    filled_values: Dict
 ```
 
-## API Views
+## FastAPI Routers
 
 ```python
-# apps/ai_doc_filler/views.py
+# app/api/v1/documents.py
 
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.parsers import MultiPartParser, FormParser
-from django.http import FileResponse
-from django.conf import settings
-from .models import Document, ProcessingJob
-from .serializers import DocumentSerializer, ProcessingJobSerializer
-from .tasks import process_pdf_form
+from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi.responses import FileResponse
+from typing import List
+from app.models import Document
+from app.schemas import DocumentResponse
+from app.config import settings
 from pypdf import PdfReader
 import os
 
-class DocumentViewSet(viewsets.ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
-    parser_classes = (MultiPartParser, FormParser)
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+
+@router.post("/", response_model=DocumentResponse, status_code=201)
+async def upload_document(file: UploadFile = File(...)):
+    """Upload PDF document"""
+    if not file.filename or not file.filename.endswith('.pdf'):
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
     
-    def create(self, request):
-        """Upload PDF document"""
-        file = request.FILES.get('file')
-        
-        if not file:
-            return Response(
-                {"error": "No file provided"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        if not file.name.endswith('.pdf'):
-            return Response(
-                {"error": "Only PDF files are allowed"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Save file
-        upload_dir = os.path.join(settings.MEDIA_ROOT, 'uploads')
-        os.makedirs(upload_dir, exist_ok=True)
-        file_path = os.path.join(upload_dir, file.name)
-        
-        with open(file_path, 'wb+') as destination:
-            for chunk in file.chunks():
-                destination.write(chunk)
-        
-        # Extract metadata
-        try:
-            reader = PdfReader(file_path)
-            total_pages = len(reader.pages)
-        except Exception as e:
-            return Response(
-                {"error": f"Invalid PDF file: {str(e)}"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        document = Document.objects.create(
-            original_filename=file.name,
-            file_path=file_path,
-            total_pages=total_pages,
-            file_size=file.size
-        )
-        
-        serializer = self.get_serializer(document)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    # Save file
+    upload_dir = os.path.join(settings.MEDIA_ROOT, 'uploads')
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, file.filename)
+    
+    content = await file.read()
+    with open(file_path, 'wb') as destination:
+        destination.write(content)
+    
+    # Extract metadata
+    try:
+        reader = PdfReader(file_path, strict=False)
+        total_pages = len(reader.pages)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid PDF file: {str(e)}")
+    
+    # Store relative path from MEDIA_ROOT
+    relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT)
+    relative_path = relative_path.replace('\\', '/')
+    
+    # Create document
+    document = Document(
+        original_filename=file.filename,
+        file_path=relative_path,
+        total_pages=total_pages,
+        file_size=len(content)
+    )
+    await document.insert()
+    
+    return DocumentResponse.model_validate(document)
 
 
-class ProcessingJobViewSet(viewsets.ModelViewSet):
-    queryset = ProcessingJob.objects.all()
-    serializer_class = ProcessingJobSerializer
+@router.get("/", response_model=List[DocumentResponse])
+async def list_documents(skip: int = 0, limit: int = 100):
+    """List all documents with pagination"""
+    documents = await Document.find_all().sort(-Document.uploaded_at).skip(skip).limit(limit).to_list()
+    return [DocumentResponse.model_validate(doc) for doc in documents]
+
+
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(document_id: str):
+    """Delete a document and all associated processing jobs and output files"""
+    document = await Document.get(document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
     
-    def create(self, request):
-        """Start PDF form processing"""
-        document_id = request.data.get('document_id')
-        page_number = request.data.get('page_number', 0)
-        user_context = request.data.get('context', '')
-        
+    # Find all ProcessedDocuments records for this document
+    from app.models import ProcessedDocuments
+    jobs = await ProcessedDocuments.find({'document_id': document_id}).to_list()
+    
+    # Delete all output files and jobs
+    for job in jobs:
+        if job.output_file_path and os.path.exists(job.output_file_path):
+            try:
+                os.remove(job.output_file_path)
+            except OSError:
+                pass
+        await job.delete()
+    
+    # Delete shared output file
+    output_dir = os.path.join(settings.MEDIA_ROOT, 'outputs')
+    shared_output_file = os.path.join(output_dir, f'filled_{document.id}.pdf')
+    if os.path.exists(shared_output_file):
         try:
-            document = Document.objects.get(id=document_id)
-        except Document.DoesNotExist:
-            return Response(
-                {"error": "Document not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        # Validate page number
-        if page_number < 0 or page_number >= document.total_pages:
-            return Response(
-                {"error": f"Invalid page number. Must be between 0 and {document.total_pages - 1}"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Create job
-        job = ProcessingJob.objects.create(
-            document=document,
-            page_number=page_number,
-            user_context=user_context,
-            status='pending'
-        )
-        
-        # Start async processing
-        process_pdf_form.delay(str(job.id))
-        
-        serializer = self.get_serializer(job)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+            os.remove(shared_output_file)
+        except OSError:
+            pass
     
-    @action(detail=True, methods=['get'])
-    def download(self, request, pk=None):
-        """Download filled PDF"""
-        job = self.get_object()
-        
-        if job.status != 'completed':
-            return Response(
-                {"error": "Processing not completed"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        if not os.path.exists(job.output_file_path):
-            return Response(
-                {"error": "File not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        return FileResponse(
-            open(job.output_file_path, 'rb'),
-            as_attachment=True,
-            filename=f"filled_{job.document.original_filename}"
+    # Delete document file and record
+    if document.file_path:
+        file_path = os.path.join(settings.MEDIA_ROOT, document.file_path)
+        if os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+    
+    await document.delete()
+    return None
+
+
+# app/api/v1/jobs.py
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from typing import List, Optional
+from app.models import Document, ProcessedDocuments
+from app.schemas import ProcessedDocumentsResponse, ProcessedDocumentsCreate, ProcessedDocumentsWithDocument
+from app.tasks.pdf_processing import process_pdf_form
+import os
+
+router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
+
+@router.post("/", response_model=ProcessedDocumentsResponse, status_code=201)
+async def create_job(job_data: ProcessedDocumentsCreate):
+    """Start PDF form processing"""
+    document = await Document.get(job_data.document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Validate page number
+    if job_data.page_number < 0 or job_data.page_number >= document.total_pages:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid page number. Must be between 0 and {document.total_pages - 1}"
         )
+    
+    # Create job
+    job = ProcessedDocuments(
+        document_id=job_data.document_id,
+        page_number=job_data.page_number,
+        user_context=job_data.context,
+        status='pending'
+    )
+    await job.insert()
+    
+    # Start async processing
+    process_pdf_form.delay(str(job.id))
+    
+    return ProcessedDocumentsResponse.model_validate(job)
+
+
+@router.get("/", response_model=List[ProcessedDocumentsResponse])
+async def list_jobs(skip: int = 0, limit: int = 100, document_id: Optional[str] = None, status: Optional[str] = None):
+    """List processing jobs with pagination and optional filtering"""
+    filter_conditions = {}
+    if document_id:
+        filter_conditions['document_id'] = document_id
+    if status:
+        filter_conditions['status'] = status
+    
+    if filter_conditions:
+        query = ProcessedDocuments.find(filter_conditions)
+    else:
+        query = ProcessedDocuments.find_all()
+    
+    jobs = await query.sort(-ProcessedDocuments.created_at).skip(skip).limit(limit).to_list()
+    return [ProcessedDocumentsResponse.model_validate(job) for job in jobs]
+
+
+@router.get("/{job_id}/download")
+async def download_filled_pdf(job_id: str):
+    """Download filled PDF"""
+    job = await ProcessedDocuments.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    if job.status != 'completed':
+        raise HTTPException(status_code=400, detail="Processing not completed")
+    
+    document = await Document.get(job.document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    if job.output_file_path and os.path.exists(job.output_file_path):
+        file_path = job.output_file_path
+    else:
+        file_path = os.path.join(settings.MEDIA_ROOT, document.file_path)
+    
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    filename = f"filled_{document.original_filename}"
+    return FileResponse(file_path, media_type="application/pdf", filename=filename)
 ```
 
-## URL Configuration
+## FastAPI Main Application
 
 ```python
-# apps/ai_doc_filler/urls.py
+# app/main.py
 
-from django.urls import path, include
-from rest_framework.routers import DefaultRouter
-from .views import DocumentViewSet, ProcessingJobViewSet
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.v1 import documents, jobs
+from app.database import init_db, close_db
+from app.config import settings
+import logging
 
-router = DefaultRouter()
-router.register(r'documents', DocumentViewSet, basename='document')
-router.register(r'jobs', ProcessingJobViewSet, basename='job')
+logger = logging.getLogger(__name__)
 
-urlpatterns = [
-    path('', include(router.urls)),
-]
+app = FastAPI(
+    title="PDF Form Filler API",
+    description="AI-powered PDF form filling service",
+    version="1.0.0"
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(documents.router)
+app.include_router(jobs.router)
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database connection on startup"""
+    await init_db()
+    logger.info("Application started")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Close database connection on shutdown"""
+    # Database client is managed by lifespan context
+    logger.info("Application shutdown")
 ```
 
 ## Celery Tasks
 
 ```python
-# apps/ai_doc_filler/tasks.py
+# app/tasks/pdf_processing.py
 
-from celery import shared_task
-from .models import ProcessingJob
-from .services.pdf_extractor import PDFFormExtractor
-from .services.ai_analyzer import OpenAIFormAnalyzer
-from .services.pdf_filler import PDFFormFiller
-from django.conf import settings
-from django.utils import timezone
+from celery_app import app as celery_app
+from pymongo import AsyncMongoClient
+import asyncio
+from app.config import settings
+from app.models import Document, ProcessedDocuments
+from app.services.pdf_extractor import PDFFormExtractor
+from app.services.ai_analyzer import OpenAIFormAnalyzer
+from app.services.pdf_filler import PDFFormFiller
+from app.database import resolve_mongodb_uri
+from datetime import datetime
 import logging
 import os
 
 logger = logging.getLogger(__name__)
 
-@shared_task(bind=True, max_retries=3)
-def process_pdf_form(self, job_id: str):
+async def _process_pdf_form_async(job_id: str):
     """
-    Async task to process PDF form
+    Async function to process PDF form
     1. Extract fields from specified page
-    2. Analyze with OpenAI GPT-4o Vision
+    2. Analyze with OpenAI
     3. Fill form
     4. Save output
+    Uses PyMongo Async API
     """
+    # Resolve MongoDB URI
+    resolved_uri = resolve_mongodb_uri(settings.MONGODB_URL)
+    
+    # Create MongoDB client
+    client = AsyncMongoClient(resolved_uri)
+    db = client[settings.DATABASE_NAME]
     
     try:
-        job = ProcessingJob.objects.get(id=job_id)
-        job.status = 'processing'
-        job.save()
+        # Initialize Beanie for this async context
+        from beanie import init_beanie
+        await init_beanie(
+            database=db,
+            document_models=[Document, ProcessedDocuments]
+        )
         
-        document = job.document
-        input_path = document.file_path
+        # Fetch job
+        job = await ProcessedDocuments.get(job_id)
+        if not job:
+            logger.error(f"Job {job_id} not found")
+            return
+        
+        # Update status to processing
+        job.status = 'processing'
+        job.updated_at = datetime.utcnow()
+        await job.save()
+        
+        # Fetch document
+        document = await Document.get(job.document_id)
+        if not document:
+            error_msg = f"Document {job.document_id} not found"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.updated_at = datetime.utcnow()
+            await job.save()
+            return
+        
+        # Handle file paths
+        if os.path.isabs(document.file_path):
+            input_path = document.file_path
+        else:
+            input_path = os.path.join(settings.MEDIA_ROOT, document.file_path)
+        
+        input_path = os.path.normpath(input_path)
+        
+        if not os.path.exists(input_path):
+            error_msg = f"Input file not found: {input_path}"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.updated_at = datetime.utcnow()
+            await job.save()
+            return
         
         logger.info(f"Starting job {job_id} for document {document.original_filename}, page {job.page_number}")
         
@@ -1271,53 +1447,60 @@ def process_pdf_form(self, job_id: str):
             logger.warning(f"No form fields found on page {job.page_number}")
             job.status = 'failed'
             job.error_message = "No form fields detected on specified page"
-            job.save()
+            job.updated_at = datetime.utcnow()
+            await job.save()
             return
         
         job.form_fields = form_fields
-        job.save()
+        job.updated_at = datetime.utcnow()
+        await job.save()
         
         logger.info(f"Found {len(form_fields)} fields: {list(form_fields.keys())}")
         
-        # 2. Get page image for OpenAI
-        logger.info(f"Converting page {job.page_number} to image")
-        page_image = extractor.get_page_as_image(job.page_number)
-        
-        # 3. Analyze with OpenAI
-        logger.info("Analyzing with OpenAI GPT-4o Vision")
-        analyzer = OpenAIFormAnalyzer(settings.OPENAI_API_KEY)
+        # 2. Analyze with OpenAI
+        logger.info("Analyzing form fields with OpenAI")
+        analyzer = OpenAIFormAnalyzer(settings.OPENAI_API_KEY, settings.OPENAI_MODEL)
         filled_values = analyzer.analyze_and_fill(
-            page_image,
             form_fields,
             job.user_context
         )
         
         job.filled_values = filled_values
-        job.save()
+        job.updated_at = datetime.utcnow()
+        await job.save()
         
         logger.info(f"Generated values for {len(filled_values)} fields")
         
-        # 4. Fill PDF
+        # 3. Fill PDF
         logger.info("Filling PDF form")
         filler = PDFFormFiller()
         
         output_dir = os.path.join(settings.MEDIA_ROOT, 'outputs')
         os.makedirs(output_dir, exist_ok=True)
-        output_filename = f"filled_{document.id}_{job.page_number}.pdf"
+        # Use shared output filename for chaining pages
+        output_filename = f"filled_{document.id}.pdf"
         output_path = os.path.join(output_dir, output_filename)
         
+        # Check if there's already a filled PDF (from processing previous pages)
+        actual_input_path = input_path
+        if os.path.exists(output_path):
+            logger.info(f"Found existing filled PDF, using it as input for chaining pages")
+            actual_input_path = output_path
+        
         filler.fill_form(
-            input_path,
+            actual_input_path,
             output_path,
             filled_values,
-            job.page_number
+            job.page_number,
+            form_fields
         )
         
-        # 5. Update job
+        # 4. Update job
         job.output_file_path = output_path
         job.status = 'completed'
-        job.completed_at = timezone.now()
-        job.save()
+        job.completed_at = datetime.utcnow()
+        job.updated_at = datetime.utcnow()
+        await job.save()
         
         logger.info(f"Job {job_id} completed successfully")
         
@@ -1325,13 +1508,32 @@ def process_pdf_form(self, job_id: str):
         logger.error(f"Job {job_id} failed: {str(e)}", exc_info=True)
         
         try:
-            job = ProcessingJob.objects.get(id=job_id)
-            job.status = 'failed'
-            job.error_message = str(e)
-            job.save()
-        except:
+            job = await ProcessedDocuments.get(job_id)
+            if job:
+                job.status = 'failed'
+                job.error_message = str(e)
+                job.updated_at = datetime.utcnow()
+                await job.save()
+        except Exception:
             pass
         
+        raise
+    
+    finally:
+        await client.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def process_pdf_form(self, job_id: str):
+    """
+    Celery task wrapper to process PDF form
+    Runs async MongoDB operations in sync Celery context
+    """
+    try:
+        asyncio.run(_process_pdf_form_async(job_id))
+        logger.info(f"Task completed successfully for job {job_id}")
+    except Exception as e:
+        logger.error(f"Task {job_id} failed: {str(e)}", exc_info=True)
         # Retry with exponential backoff
         raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
 ```
