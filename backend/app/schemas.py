@@ -4,7 +4,7 @@ Replaces Django serializers
 """
 from pydantic import BaseModel, computed_field
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 
 
 class DocumentResponse(BaseModel):
@@ -79,4 +79,110 @@ class ProcessedDocumentsWithDocument(ProcessedDocumentsResponse):
 class ProcessedDocumentsUpdate(BaseModel):
     """Processing job update schema for updating filled_values"""
     filled_values: Dict
+
+
+# RAG Schemas
+
+class KnowledgeBaseCreate(BaseModel):
+    """Knowledge base creation schema"""
+    name: str
+    description: str = ""
+
+
+class KnowledgeBaseResponse(BaseModel):
+    """Knowledge base response schema"""
+    id: str
+    user_id: str
+    name: str
+    description: str
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class RAGDocumentUpload(BaseModel):
+    """RAG document upload schema"""
+    kb_id: str
+
+
+class RAGDocumentResponse(BaseModel):
+    """RAG document response schema"""
+    id: str
+    kb_id: str
+    user_id: str
+    original_filename: str
+    file_path: str
+    total_chunks: int
+    status: str
+    created_at: datetime
+    error_message: str = ""
+    
+    class Config:
+        from_attributes = True
+
+
+class ChunkResponse(BaseModel):
+    """Document chunk response schema"""
+    id: str
+    document_id: str
+    kb_id: str
+    chunk_index: int
+    text: str
+    token_count: int
+    metadata: Dict
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class Citation(BaseModel):
+    """Citation schema for chat responses"""
+    chunk_id: str
+    text: str
+    metadata: Dict
+
+
+class ChatRequest(BaseModel):
+    """Chat message request schema"""
+    message: str
+
+
+class ChatResponse(BaseModel):
+    """Chat message response schema"""
+    message_id: str
+    session_id: str
+    role: str
+    content: str
+    citations: List[Citation] = []
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class ChatSessionCreate(BaseModel):
+    """Chat session creation schema"""
+    kb_id: str
+    title: Optional[str] = None
+
+
+class ChatSessionResponse(BaseModel):
+    """Chat session response schema"""
+    id: str
+    kb_id: str
+    user_id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class ChatSessionWithMessages(ChatSessionResponse):
+    """Chat session with messages"""
+    messages: List[ChatResponse] = []
 
