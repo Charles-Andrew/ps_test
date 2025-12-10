@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
-from typing import List, Union
+from typing import List, Union, Optional
 
 
 class Settings(BaseSettings):
@@ -40,6 +40,16 @@ class Settings(BaseSettings):
     # OpenAI
     OPENAI_API_KEY: str = "your-openai-api-key-here"
     OPENAI_MODEL: str = "gpt-5-mini"
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_EMBEDDING_DIM: int = 1024
+    
+    # Pinecone
+    PINECONE_API_KEY: str = ""
+    PINECONE_ENVIRONMENT: str = "us-east1-gcp"
+    PINECONE_INDEX_NAME: str = "rag-assistant-2025"
+    
+    # DSPy
+    DSPY_OPTIMIZED_PROGRAM_PATH: Optional[str] = None
     
     # Celery Configuration
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
