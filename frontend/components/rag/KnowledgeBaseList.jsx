@@ -150,8 +150,28 @@ export default function KnowledgeBaseList({ onSelectKB, selectedKBId }) {
         }}
         onConfirm={handleDelete}
         title="Delete Knowledge Base"
-        message={`Are you sure you want to delete "${kbToDelete?.name}"? This will delete all documents and chat sessions in this knowledge base.`}
-        confirmText="Delete"
+        message={
+          <div className="space-y-3">
+            <p className="font-medium text-gray-900 dark:text-white">
+              Are you sure you want to delete <span className="font-semibold">"{kbToDelete?.name}"</span>?
+            </p>
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              This action cannot be undone. The following will be permanently deleted:
+            </p>
+            <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-1.5 list-disc list-inside ml-2">
+              <li>All uploaded documents (PDF files)</li>
+              <li>All document chunks and metadata</li>
+              <li>All vector embeddings in Pinecone</li>
+              <li>All chat sessions</li>
+              <li>All chat messages and conversation history</li>
+              <li>The knowledge base configuration</li>
+            </ul>
+            <p className="text-sm font-medium text-red-600 dark:text-red-400 pt-2">
+              This will permanently remove all data associated with this knowledge base.
+            </p>
+          </div>
+        }
+        confirmText="Delete Permanently"
         confirmButtonClass="bg-red-600 hover:bg-red-700"
         isLoading={deleting}
       />

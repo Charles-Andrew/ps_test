@@ -7,7 +7,7 @@ import DocumentList from '@/components/rag/DocumentList';
 import ChatSessionList from '@/components/rag/ChatSessionList';
 import ChatInterface from '@/components/rag/ChatInterface';
 import { chatApi } from '@/services/ragApi';
-import { MessageSquare, FileText, BookOpen } from 'lucide-react';
+import { MessageSquare, FileText, ArrowLeft } from 'lucide-react';
 
 export default function RAGPage() {
   const [selectedKBId, setSelectedKBId] = useState(null);
@@ -33,9 +33,22 @@ export default function RAGPage() {
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
             RAG Document Chat Assistant
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-gray-600 dark:text-gray-400 mb-4">
             Upload documents to knowledge bases and chat with them using AI
           </p>
+          {selectedKBId && (
+            <button
+              onClick={() => {
+                setSelectedKBId(null);
+                setSelectedSessionId(null);
+                setView('knowledge-bases');
+              }}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Knowledge Bases
+            </button>
+          )}
         </div>
 
         {!selectedKBId ? (
@@ -76,19 +89,6 @@ export default function RAGPage() {
                 <div className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" />
                   Chat
-                </div>
-              </button>
-              <button
-                onClick={() => {
-                  setSelectedKBId(null);
-                  setSelectedSessionId(null);
-                  setView('knowledge-bases');
-                }}
-                className="px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-4 w-4" />
-                  Back to Knowledge Bases
                 </div>
               </button>
             </div>
