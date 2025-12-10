@@ -153,8 +153,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CORS
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -183,12 +183,26 @@ REST_FRAMEWORK = {
 }
 
 # Logging
+def suppress_pypdf_warnings(record):
+    """Filter to suppress PdfReadError warnings from pypdf"""
+    msg = str(getattr(record, 'msg', ''))
+    if 'PdfReadError' in msg or 'Invalid Elementary Object' in msg:
+        return False
+    return True
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'suppress_pypdf_warnings': {
+            '()': 'django.utils.log.CallbackFilter',
+            'callback': suppress_pypdf_warnings,
+        },
+    },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
+            'filters': ['suppress_pypdf_warnings'],
         },
     },
     'root': {
@@ -204,6 +218,11 @@ LOGGING = {
         'apps.ai_doc_filler': {
             'handlers': ['console'],
             'level': 'DEBUG',
+            'propagate': False,
+        },
+        'pypdf': {
+            'handlers': ['console'],
+            'level': 'ERROR',  # Only show errors, suppress warnings
             'propagate': False,
         },
     },

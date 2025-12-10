@@ -4,7 +4,11 @@ from pypdf import PdfReader
 from pypdf.constants import AnnotationDictionaryAttributes
 import base64
 import os
+import warnings
 from typing import Dict, List, Optional
+
+# Suppress pypdf warnings about invalid PDF structures (non-fatal)
+warnings.filterwarnings('ignore', category=UserWarning, module='pypdf')
 
 class PDFFormExtractor:
     """Extract form fields from PDF, page-specific"""
@@ -19,7 +23,15 @@ class PDFFormExtractor:
         if not os.path.isfile(pdf_path):
             raise ValueError(f"Path is not a file: {pdf_path}")
         
-        self.reader = PdfReader(pdf_path)
+        # Suppress warnings when reading PDF (may have non-standard structures)
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', UserWarning)
+            try:
+                # Try with strict=False if supported (pypdf >= 3.0)
+                self.reader = PdfReader(pdf_path, strict=False)
+            except TypeError:
+                # Fallback if strict parameter is not supported
+                self.reader = PdfReader(pdf_path)
         self.total_pages = len(self.reader.pages)
     
     def get_page_fields(self, page_number: int) -> Dict:
