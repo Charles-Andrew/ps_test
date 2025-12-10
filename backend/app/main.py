@@ -23,7 +23,7 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.database import init_db, close_db
-from app.api.v1 import documents, jobs
+from app.api.v1 import documents, jobs, knowledge_bases, rag_documents, chat
 
 # Import Celery app to ensure it's initialized
 # This ensures the Celery connection is established when FastAPI starts
@@ -87,9 +87,9 @@ async def lifespan(app: FastAPI):
 
 # Create FastAPI app
 app = FastAPI(
-    title="PDF Form Filler API",
-    description="AI-powered PDF form filling API",
-    version="1.0.0",
+    title="PDF Form Filler & RAG Assistant API",
+    description="AI-powered PDF form filling and RAG document chat assistant API",
+    version="1.1.0",
     lifespan=lifespan
 )
 
@@ -105,6 +105,9 @@ app.add_middleware(
 # Include routers (prefixes are already defined in router files)
 app.include_router(documents.router)
 app.include_router(jobs.router)
+app.include_router(knowledge_bases.router)
+app.include_router(rag_documents.router)
+app.include_router(chat.router)
 
 # Mount static files for media
 if settings.MEDIA_ROOT:
@@ -118,8 +121,8 @@ if settings.MEDIA_ROOT:
 async def root():
     """Root endpoint"""
     return {
-        "message": "PDF Form Filler API",
-        "version": "1.0.0",
+        "message": "PDF Form Filler & RAG Assistant API",
+        "version": "1.1.0",
         "docs": "/docs"
     }
 
