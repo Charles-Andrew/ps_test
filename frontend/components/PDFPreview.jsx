@@ -117,4 +117,3 @@ export default function PDFPreview({ fileUrl, onPageSelect, selectedPage = 0 }) 
     </div>
   );
 }
-

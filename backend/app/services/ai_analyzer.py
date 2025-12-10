@@ -4,16 +4,15 @@ from openai import OpenAI
 from typing import Dict, List
 import json
 import logging
-from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
 class OpenAIFormAnalyzer:
     """Use OpenAI to analyze form fields and generate appropriate field values"""
     
-    def __init__(self, api_key: str, model: str = None):
+    def __init__(self, api_key: str, model: str = "gpt-5-mini"):
         self.client = OpenAI(api_key=api_key)
-        self.model = model or getattr(settings, 'OPENAI_MODEL', 'gpt-5-mini')
+        self.model = model
     
     def analyze_and_fill(
         self,
@@ -31,8 +30,11 @@ class OpenAIFormAnalyzer:
             Dict mapping field names to generated values
         """
         
-        # Build detailed field description
+        # Build detailed field description, grouping checkboxes separately
         field_descriptions = []
+        checkbox_fields = []
+        text_fields = []
+        
         for name, props in form_fields.items():
             field_type = props.get("type", "unknown")
             current_value = props.get("value", "")
@@ -45,7 +47,15 @@ class OpenAIFormAnalyzer:
                 desc += f"\n  Current value: {current_value}"
             if rect:
                 desc += f"\n  Position: {rect}"
-            field_descriptions.append(desc)
+            
+            # Group by type for better context
+            if field_type == '/Btn':  # Checkbox/button
+                checkbox_fields.append(desc)
+            else:
+                text_fields.append(desc)
+        
+        # Combine: text fields first, then checkboxes grouped together
+        field_descriptions = text_fields + checkbox_fields
         
         system_prompt = """You are an AI assistant specialized in analyzing PDF form fields and generating appropriate field values.
 Your task is to understand the form structure from the field metadata and generate realistic, appropriate values for each field based on:
@@ -53,11 +63,35 @@ Your task is to understand the form structure from the field metadata and genera
 - Field types (text, checkbox, radio button, etc.)
 - Any existing values
 - The context provided by the user
+- Logical relationships between fields (especially checkboxes)
 
 Generate values that are:
 - Realistic and appropriate for the field type
 - Consistent with the form's purpose
-- Properly formatted (dates, phone numbers, addresses, etc.)"""
+- Properly formatted (dates, phone numbers, addresses, etc.)
+- Logically consistent (especially for checkboxes - check them only when they make sense)"""
+
+        # Build checkbox-specific instructions if we have checkboxes
+        checkbox_instructions = ""
+        if checkbox_fields:
+            checkbox_instructions = f"""
+
+IMPORTANT - CHECKBOX REASONING:
+You will see {len(checkbox_fields)} checkbox fields below. For checkboxes, you MUST:
+1. Analyze the checkbox field name to understand what it represents
+2. Consider the form's purpose and context to determine if the checkbox should be checked
+3. Check boxes only when they logically apply based on:
+   - The field name meaning (e.g., "IF BRANCH OFFICE" should be checked only if it's a branch office)
+   - The form context (e.g., if filling out a professional form, check relevant qualifications)
+   - Relationships with other fields (e.g., if a text field indicates a branch office, check "IF BRANCH OFFICE")
+4. Do NOT randomly check boxes - each checkbox should have a logical reason
+5. If unsure, err on the side of leaving it unchecked (false) unless the field name clearly indicates it should be checked
+
+Examples of good checkbox reasoning:
+- "IF BRANCH OFFICE" checkbox: Check only if the firm/office being described is a branch office
+- "Check if project performed with current firm": Check only if the project was actually done by the current firm
+- Qualification checkboxes: Check only if the qualification actually applies
+"""
 
         user_prompt = f"""Analyze the following PDF form fields and generate appropriate values for each field.
 
@@ -65,18 +99,25 @@ FORM FIELDS DETECTED:
 {chr(10).join(field_descriptions)}
 
 CONTEXT: {context if context else "Fill with sample/realistic data appropriate for the form type"}
+{checkbox_instructions}
 
 INSTRUCTIONS:
 1. Analyze each field name to understand what information is needed
 2. Generate realistic values that make sense for each field type:
    - Text fields: Provide appropriate text (names, addresses, descriptions, etc.)
-   - Checkboxes: Provide boolean values (true/false)
+   - Checkboxes: Provide boolean values (true/false) - but ONLY check (true) if it logically makes sense based on the field name and context
    - Radio buttons: Provide the selected option value
    - Date fields: Provide dates in appropriate format (YYYY-MM-DD or MM/DD/YYYY)
    - Number fields: Provide appropriate numeric values
 3. Use the context provided to guide your value generation
-4. If a field should remain empty, omit it from the response
-5. Ensure values are properly formatted and realistic
+4. For checkboxes specifically: Think about what the checkbox represents and whether it should be checked based on:
+   - The meaning of the field name
+   - The form's purpose and context
+   - Relationships with other fields you're filling
+   - Common form-filling logic
+5. If a field should remain empty, omit it from the response
+6. Ensure values are properly formatted and realistic
+7. Be consistent - if you fill related fields, make sure checkbox states align with those values
 
 Respond with ONLY a JSON object in this exact format:
 {{

@@ -425,7 +425,7 @@ pdf-form-filler/
 │   ├── app/                     # App Router
 │   │   ├── layout.jsx           # Root layout
 │   │   ├── page.jsx             # Home page
-│   │   ├── ai-doc-filler/       # Route pages
+│   │   ├── pdf-form-filler/       # Route pages
 │   │   │   └── page.jsx
 │   │   └── globals.css          # Global styles
 │   ├── components/              # React components
@@ -1036,7 +1036,7 @@ class ProcessingJob(models.Model):
     error_message = models.TextField(blank=True)
     
     class Meta:
-        db_table = 'processing_jobs'
+        db_table = 'processed_documents'
         ordering = ['-created_at']
     
     def __str__(self):

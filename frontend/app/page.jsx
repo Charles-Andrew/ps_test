@@ -28,7 +28,7 @@ export default function Home() {
             Upload, process, and manage your documents effortlessly.
           </p>
           <Link
-            href="/ai-doc-filler"
+            href="/pdf-form-filler"
             className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
           >
             <Sparkles className="h-5 w-5" />
@@ -84,10 +84,10 @@ export default function Home() {
             Start processing your documents with AI today.
           </p>
           <Link
-            href="/ai-doc-filler"
+            href="/pdf-form-filler"
             className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
           >
-            Try AI Doc Filler
+            Try PDF Form Filler
             <Sparkles className="h-5 w-5" />
           </Link>
         </div>

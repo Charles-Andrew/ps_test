@@ -20,14 +20,14 @@ export default function Navbar() {
           
           <div className="flex items-center gap-4">
             <Link
-              href="/ai-doc-filler"
+              href="/pdf-form-filler"
               className={`px-4 py-2 rounded transition-colors ${
-                pathname === '/ai-doc-filler'
+                pathname === '/pdf-form-filler'
                   ? 'bg-blue-500 text-white'
                   : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
-              AI Doc Filler
+              PDF Form Filler
             </Link>
           </div>
         </div>

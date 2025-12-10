@@ -9,6 +9,12 @@ from typing import Dict, List, Optional
 
 # Suppress pypdf warnings about invalid PDF structures (non-fatal)
 warnings.filterwarnings('ignore', category=UserWarning, module='pypdf')
+# Suppress CryptographyDeprecationWarning from cryptography library (used by pypdf)
+try:
+    from cryptography.utils import CryptographyDeprecationWarning
+    warnings.filterwarnings('ignore', category=CryptographyDeprecationWarning)
+except ImportError:
+    pass  # If cryptography is not installed, ignore
 
 class PDFFormExtractor:
     """Extract form fields from PDF, page-specific"""

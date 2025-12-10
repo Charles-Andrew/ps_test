@@ -8,49 +8,82 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 
 - Python 3.11+
 - Node.js 18+
+- MongoDB 6+ (database)
 - Redis 7+ (for Celery)
 - uv (Python package manager)
 - pnpm (Node.js package manager)
 
-**Note:** Currently using SQLite for development. PostgreSQL should be used in production (see TODO).
+**Note:** The application uses MongoDB as the database (migrated from Django/SQLite). It uses PyMongo Async API (Motor is deprecated as of May 14, 2025).
 
 ### 1. System Dependencies
 
-Run the system setup script (if available):
+**MongoDB Setup:**
 ```bash
-bash setup-system.sh
+# Install MongoDB (Ubuntu/Debian)
+sudo apt-get update
+sudo apt-get install -y mongodb
+
+# Start MongoDB service
+sudo systemctl start mongodb
+sudo systemctl enable mongodb
+
+# Verify MongoDB is running
+mongosh --eval "db.version()"
+```
+
+**Redis Setup:**
+```bash
+# Install Redis (Ubuntu/Debian)
+sudo apt-get install -y redis-server
+
+# Start Redis service
+sudo systemctl start redis-server
+sudo systemctl enable redis-server
+
+# Verify Redis is running
+redis-cli ping
 ```
 
 **Note:** The application uses text-based form field extraction and analysis, so no image conversion libraries (like poppler-utils) are required.
 
 ### 2. Database Setup
 
-**Currently using SQLite** - No setup needed! The database file (`db.sqlite3`) will be created automatically when you run migrations.
+**MongoDB** - No migrations needed! MongoDB is schema-less, so the database and collections will be created automatically when you first run the application.
 
-**For Production:** Switch to PostgreSQL (see TODO). If you want to use PostgreSQL now, uncomment the PostgreSQL configuration in `backend/config/settings.py` and run:
+The application will create:
+- Database: `pr_ai_document_services` (configurable via `DATABASE_NAME`)
+- Collections: `documents`, `processed_documents`
 
-```bash
-bash setup-database.sh
-```
+Indexes are automatically created by Beanie based on model definitions.
 
 ### 3. Backend Setup
 
 ```bash
 cd backend
 
-# Dependencies are already installed via uv
-# Create .env file (copy from .env.example and update values)
-# Update OPENAI_API_KEY with your actual key
+# Install dependencies using uv
+uv sync
 
-# Run migrations (creates db.sqlite3 automatically)
-uv run python manage.py makemigrations
-uv run python manage.py migrate
+# Create .env file (copy from .env.example if available)
+# Update the following variables:
+# - MONGODB_URL (default: mongodb://localhost:27017)
+# - DATABASE_NAME (default: pr_ai_document_services)
+# - OPENAI_API_KEY (required - update with your actual key)
+# - SECRET_KEY (for production, use a secure random key)
 
-# Create superuser (optional)
-uv run python manage.py createsuperuser
+# Example .env file:
+cat > .env << 'EOF'
+SECRET_KEY=your-secret-key-here
+DEBUG=True
+MONGODB_URL=mongodb://localhost:27017
+DATABASE_NAME=pr_ai_document_services
+OPENAI_API_KEY=your-openai-api-key-here
+OPENAI_MODEL=gpt-5-mini
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/0
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+EOF
 ```
-
-**Note:** SQLite database file will be created at `backend/db.sqlite3` automatically.
 
 ### 4. Frontend Setup
 
@@ -68,17 +101,18 @@ pnpm install
 
 You'll need **3 terminal windows**:
 
-**Terminal 1 - Django Backend:**
+**Terminal 1 - FastAPI Backend:**
 ```bash
 cd backend
-uv run python manage.py runserver
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 # Running at http://localhost:8000
+# API docs available at http://localhost:8000/docs
 ```
 
 **Terminal 2 - Celery Worker:**
 ```bash
 cd backend
-uv run python -m celery -A config worker -l info
+uv run python -m celery -A celery_app worker -l info
 ```
 
 **Terminal 3 - Next.js Frontend:**
@@ -91,13 +125,15 @@ pnpm run dev
 ### 6. Environment Variables
 
 **Backend (.env):**
-- `DJANGO_SECRET_KEY` - Django secret key
-- `DEBUG=True` - Debug mode
-- `DB_NAME=pdf_form_filler` - Database name
-- `DB_USER=pdfuser` - Database user
-- `DB_PASSWORD=your_secure_password` - Database password
-- `OPENAI_API_KEY=your-openai-api-key-here` - **Update this with your OpenAI API key**
+- `SECRET_KEY` - Secret key for application (use a secure random key in production)
+- `DEBUG=True` - Debug mode (set to False in production)
+- `MONGODB_URL=mongodb://localhost:27017` - MongoDB connection string
+- `DATABASE_NAME=pr_ai_document_services` - MongoDB database name
+- `OPENAI_API_KEY=your-openai-api-key-here` - **Required - Update with your OpenAI API key**
 - `OPENAI_MODEL=gpt-5-mini` - OpenAI model to use (default: gpt-5-mini)
+- `CELERY_BROKER_URL=redis://localhost:6379/0` - Redis broker URL for Celery
+- `CELERY_RESULT_BACKEND=redis://localhost:6379/0` - Redis result backend URL
+- `CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000` - Comma-separated list of allowed CORS origins
 
 **Frontend (.env.local):**
 - `NEXT_PUBLIC_API_URL=http://localhost:8000` - Backend API URL (must be prefixed with `NEXT_PUBLIC_` to be accessible in browser)
@@ -106,21 +142,30 @@ pnpm run dev
 
 ```
 .
-├── backend/                 # Django backend
-│   ├── config/              # Django project settings
-│   ├── apps/
-│   │   └── ai_doc_filler/   # Main app
-│   │       ├── models.py
-│   │       ├── views.py
-│   │       ├── serializers.py
-│   │       ├── tasks.py
-│   │       └── services/    # PDF processing services
+├── backend/                 # FastAPI backend
+│   ├── app/                 # FastAPI application
+│   │   ├── main.py          # FastAPI app entry point
+│   │   ├── config.py        # Application settings (Pydantic)
+│   │   ├── database.py      # MongoDB connection & Beanie init
+│   │   ├── models.py        # Beanie document models
+│   │   ├── schemas.py       # Pydantic request/response schemas
+│   │   ├── api/             # API routes
+│   │   │   └── v1/          # API version 1
+│   │   │       ├── documents.py
+│   │   │       └── jobs.py
+│   │   ├── services/        # Business logic services
+│   │   │   ├── pdf_extractor.py
+│   │   │   ├── ai_analyzer.py
+│   │   │   └── pdf_filler.py
+│   │   └── tasks/           # Celery tasks
+│   │       └── pdf_processing.py
+│   ├── celery_app.py        # Celery configuration
 │   └── media/               # Uploaded files
 ├── frontend/                # Next.js 16 frontend
 │   ├── app/                 # App Router (Next.js routing)
 │   │   ├── layout.jsx       # Root layout
 │   │   ├── page.jsx          # Home page
-│   │   ├── ai-doc-filler/   # Route pages
+│   │   ├── pdf-form-filler/   # Route pages
 │   │   │   └── page.jsx
 │   │   └── globals.css       # Global styles
 │   ├── components/          # React components
@@ -143,22 +188,109 @@ pnpm run dev
 
 ## API Endpoints
 
-- `POST /api/documents/` - Upload PDF document
-- `GET /api/documents/` - List documents
-- `POST /api/jobs/` - Create processing job
-- `GET /api/jobs/{id}/` - Get job status
-- `GET /api/jobs/{id}/download/` - Download filled PDF
+- `POST /api/v1/documents/` - Upload PDF document
+- `GET /api/v1/documents/` - List documents (with pagination: `?skip=0&limit=100`)
+- `GET /api/v1/documents/{id}` - Get document details
+- `GET /api/v1/documents/{id}/file/` - Serve PDF file (with range request support)
+- `DELETE /api/v1/documents/{id}` - Delete document
+- `POST /api/v1/jobs/` - Create processing job
+- `GET /api/v1/jobs/` - List jobs (with pagination: `?skip=0&limit=100`)
+- `GET /api/v1/jobs/{id}` - Get job status
+- `GET /api/v1/jobs/{id}/download` - Download filled PDF
+
+**API Documentation:**
+- Swagger UI: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+
+## Migration from Django
+
+This project has been migrated from Django to FastAPI with MongoDB. Key changes:
+
+- **Database**: SQLite/PostgreSQL → MongoDB (using Beanie ODM)
+- **Framework**: Django REST Framework → FastAPI
+- **ORM**: Django ORM → Beanie (built on Pydantic and Motor)
+- **Settings**: Django settings.py → Pydantic Settings
+- **Serializers**: Django serializers → Pydantic schemas
+- **Migrations**: Django migrations → No migrations (MongoDB is schema-less)
+
+All existing functionality has been preserved, including:
+- PDF upload and management
+- AI-powered form field analysis
+- Async PDF processing with Celery
+- File serving with range request support
 
 ## Troubleshooting
 
-- Ensure Redis is running (for Celery)
-- Check that OpenAI API key is set correctly
-- Verify CORS settings if frontend can't connect
-- Check Celery worker logs for processing errors
-- SQLite database is created automatically - no database server needed for development
-- If form fields are not detected: Ensure the PDF contains interactive form fields (not just text/images)
+- **MongoDB Connection Issues:**
+  - Ensure MongoDB is running: `sudo systemctl status mongodb`
+  - Check connection string in `.env`: `MONGODB_URL`
+  - Verify database name: `DATABASE_NAME`
 
-## Production Notes
+- **Redis/Celery Issues:**
+  - Ensure Redis is running: `redis-cli ping`
+  - Check Celery broker URL in `.env`
+  - Verify Celery worker is running and connected
 
-**TODO:** Switch to PostgreSQL for production deployment. Update `backend/config/settings.py` to use PostgreSQL configuration instead of SQLite.
+- **API Issues:**
+  - Check that OpenAI API key is set correctly in `.env`
+  - Verify CORS settings if frontend can't connect
+  - Check FastAPI logs for errors
+  - Check Celery worker logs for processing errors
 
+- **PDF Processing Issues:**
+  - If form fields are not detected: Ensure the PDF contains interactive form fields (not just text/images)
+  - Check Celery worker logs for detailed error messages
+  - Verify file paths are correct and files exist
+
+- **General:**
+  - Check application logs for detailed error messages
+  - Verify all environment variables are set correctly
+  - Ensure all services (MongoDB, Redis) are running
+
+## Production Deployment
+
+**Important considerations for production:**
+
+1. **Security:**
+   - Set `DEBUG=False` in production
+   - Use a secure `SECRET_KEY` (generate with: `openssl rand -hex 32`)
+   - Configure proper CORS origins (don't use `*`)
+
+2. **MongoDB:**
+   - Use MongoDB Atlas or a managed MongoDB service
+   - Configure authentication and connection security
+   - Set up proper indexes (already defined in models)
+   - Enable MongoDB backups
+
+3. **Performance:**
+   - Use a production ASGI server (e.g., Gunicorn with Uvicorn workers)
+   - Configure proper connection pooling for MongoDB
+   - Set up Redis persistence for Celery
+   - Use a reverse proxy (Nginx) for static files
+
+4. **Monitoring:**
+   - Set up application monitoring (e.g., Sentry)
+   - Monitor MongoDB performance
+   - Monitor Celery task queue
+   - Set up logging aggregation
+
+## Development
+
+**Running Tests:**
+```bash
+cd backend
+uv run pytest
+```
+
+**Code Formatting:**
+```bash
+cd backend
+uv run black app/
+uv run isort app/
+```
+
+**Type Checking:**
+```bash
+cd backend
+uv run mypy app/
+```
