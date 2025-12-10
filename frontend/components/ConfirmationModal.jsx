@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react';
-import { X, AlertTriangle } from 'lucide-react';
+import { X, AlertTriangle, Loader2 } from 'lucide-react';
 
 export default function ConfirmationModal({
   isOpen,
@@ -11,24 +11,30 @@ export default function ConfirmationModal({
   cancelText = 'Cancel',
   onConfirm,
   onCancel,
+  onClose, // Support both onCancel and onClose
   variant = 'danger', // 'danger' or 'warning'
+  isLoading = false,
+  confirmButtonClass, // Custom button class override
 }) {
   const modalRef = useRef(null);
   const confirmButtonRef = useRef(null);
+
+  // Use onClose if provided, otherwise fall back to onCancel
+  const handleClose = onClose || onCancel;
 
   // Handle escape key
   useEffect(() => {
     if (!isOpen) return;
 
     const handleEscape = (e) => {
-      if (e.key === 'Escape') {
-        onCancel();
+      if (e.key === 'Escape' && !isLoading) {
+        handleClose();
       }
     };
 
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onCancel]);
+  }, [isOpen, isLoading, handleClose]);
 
   // Focus confirm button when modal opens
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function ConfirmationModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      onClick={onCancel}
+      onClick={!isLoading ? handleClose : undefined}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 dark:bg-black/70" />
@@ -80,8 +86,9 @@ export default function ConfirmationModal({
       >
         {/* Close button */}
         <button
-          onClick={onCancel}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+          onClick={handleClose}
+          disabled={isLoading}
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           aria-label="Close"
         >
           <X className="h-5 w-5" />
@@ -103,16 +110,21 @@ export default function ConfirmationModal({
             {/* Actions */}
             <div className="flex gap-3 justify-end">
               <button
-                onClick={onCancel}
-                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                onClick={handleClose}
+                disabled={isLoading}
+                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {cancelText}
               </button>
               <button
                 ref={confirmButtonRef}
                 onClick={onConfirm}
-                className={`px-4 py-2 text-sm font-medium rounded transition-colors ${styles.button}`}
+                disabled={isLoading}
+                className={`px-4 py-2 text-sm font-medium rounded transition-colors flex items-center gap-2 ${
+                  confirmButtonClass || styles.button
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
+                {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {confirmText}
               </button>
             </div>
