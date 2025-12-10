@@ -1,4 +1,4 @@
-# apps/pdf_processor/models.py
+# apps/ai_doc_filler/models.py
 
 from django.db import models
 import uuid

@@ -30,6 +30,13 @@ class PDFFormFiller:
             Path to filled PDF
         """
         
+        # Validate input file exists
+        if not os.path.exists(input_path):
+            raise FileNotFoundError(f"Input PDF file not found: {input_path}")
+        
+        if not os.path.isfile(input_path):
+            raise ValueError(f"Input path is not a file: {input_path}")
+        
         reader = PdfReader(input_path)
         writer = PdfWriter()
         

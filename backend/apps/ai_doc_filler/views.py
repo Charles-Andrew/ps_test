@@ -1,4 +1,4 @@
-# apps/pdf_processor/views.py
+# apps/ai_doc_filler/views.py
 
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -38,23 +38,46 @@ class DocumentViewSet(viewsets.ModelViewSet):
         os.makedirs(upload_dir, exist_ok=True)
         file_path = os.path.join(upload_dir, file.name)
         
-        with open(file_path, 'wb+') as destination:
-            for chunk in file.chunks():
-                destination.write(chunk)
+        try:
+            with open(file_path, 'wb+') as destination:
+                for chunk in file.chunks():
+                    destination.write(chunk)
+        except OSError as e:
+            return Response(
+                {"error": f"Failed to save file: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        
+        # Verify file was saved
+        if not os.path.exists(file_path):
+            return Response(
+                {"error": "File was not saved successfully"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
         
         # Extract metadata
         try:
             reader = PdfReader(file_path)
             total_pages = len(reader.pages)
+        except FileNotFoundError:
+            return Response(
+                {"error": f"File not found after upload: {file_path}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
         except Exception as e:
             return Response(
                 {"error": f"Invalid PDF file: {str(e)}"},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # Store relative path from MEDIA_ROOT for easier URL generation
+        # This makes it easier to generate URLs while still being able to reconstruct absolute path
+        relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT)
+        relative_path = relative_path.replace('\\', '/')  # Normalize for URLs
+        
         document = Document.objects.create(
             original_filename=file.name,
-            file_path=file_path,
+            file_path=relative_path,  # Store relative path for URL generation
             total_pages=total_pages,
             file_size=file.size
         )

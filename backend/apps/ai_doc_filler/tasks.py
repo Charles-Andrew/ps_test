@@ -1,4 +1,4 @@
-# apps/pdf_processor/tasks.py
+# apps/ai_doc_filler/tasks.py
 
 from celery import shared_task
 from .models import ProcessingJob
@@ -17,7 +17,7 @@ def process_pdf_form(self, job_id: str):
     """
     Async task to process PDF form
     1. Extract fields from specified page
-    2. Analyze with OpenAI GPT-4o Vision
+    2. Analyze with OpenAI (text-based, no image conversion needed)
     3. Fill form
     4. Save output
     """
@@ -28,14 +28,43 @@ def process_pdf_form(self, job_id: str):
         job.save()
         
         document = job.document
-        input_path = document.file_path
+        # Handle both absolute and relative paths
+        if os.path.isabs(document.file_path):
+            input_path = document.file_path
+        else:
+            # Convert relative path to absolute
+            input_path = os.path.join(settings.MEDIA_ROOT, document.file_path)
+        
+        # Validate file exists
+        if not os.path.exists(input_path):
+            error_msg = f"Input file not found: {input_path}"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.save()
+            return
         
         logger.info(f"Starting job {job_id} for document {document.original_filename}, page {job.page_number}")
         
         # 1. Extract form fields
         logger.info(f"Extracting fields from page {job.page_number}")
-        extractor = PDFFormExtractor(input_path)
-        form_fields = extractor.get_page_fields(job.page_number)
+        try:
+            extractor = PDFFormExtractor(input_path)
+            form_fields = extractor.get_page_fields(job.page_number)
+        except FileNotFoundError as e:
+            error_msg = f"PDF file not found: {str(e)}"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.save()
+            return
+        except Exception as e:
+            error_msg = f"Failed to extract form fields: {str(e)}"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.save()
+            return
         
         if not form_fields:
             logger.warning(f"No form fields found on page {job.page_number}")
@@ -49,15 +78,10 @@ def process_pdf_form(self, job_id: str):
         
         logger.info(f"Found {len(form_fields)} fields: {list(form_fields.keys())}")
         
-        # 2. Get page image for OpenAI
-        logger.info(f"Converting page {job.page_number} to image")
-        page_image = extractor.get_page_as_image(job.page_number)
-        
-        # 3. Analyze with OpenAI
-        logger.info("Analyzing with OpenAI GPT-4o Vision")
+        # 2. Analyze with OpenAI
+        logger.info("Analyzing form fields with OpenAI")
         analyzer = OpenAIFormAnalyzer(settings.OPENAI_API_KEY)
         filled_values = analyzer.analyze_and_fill(
-            page_image,
             form_fields,
             job.user_context
         )
@@ -67,7 +91,7 @@ def process_pdf_form(self, job_id: str):
         
         logger.info(f"Generated values for {len(filled_values)} fields")
         
-        # 4. Fill PDF
+        # 3. Fill PDF
         logger.info("Filling PDF form")
         filler = PDFFormFiller()
         
@@ -76,14 +100,22 @@ def process_pdf_form(self, job_id: str):
         output_filename = f"filled_{document.id}_{job.page_number}.pdf"
         output_path = os.path.join(output_dir, output_filename)
         
-        filler.fill_form(
-            input_path,
-            output_path,
-            filled_values,
-            job.page_number
-        )
+        try:
+            filler.fill_form(
+                input_path,
+                output_path,
+                filled_values,
+                job.page_number
+            )
+        except (FileNotFoundError, ValueError) as e:
+            error_msg = f"Failed to fill PDF form: {str(e)}"
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.save()
+            return
         
-        # 5. Update job
+        # 4. Update job
         job.output_file_path = output_path
         job.status = 'completed'
         job.completed_at = timezone.now()

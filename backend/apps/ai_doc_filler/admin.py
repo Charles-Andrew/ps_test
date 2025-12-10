@@ -1,4 +1,4 @@
-# apps/pdf_processor/admin.py
+# apps/ai_doc_filler/admin.py
 
 from django.contrib import admin
 from .models import Document, ProcessingJob

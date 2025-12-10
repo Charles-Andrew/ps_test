@@ -3,6 +3,7 @@
 from pypdf import PdfReader
 from pypdf.constants import AnnotationDictionaryAttributes
 import base64
+import os
 from typing import Dict, List, Optional
 
 class PDFFormExtractor:
@@ -10,6 +11,14 @@ class PDFFormExtractor:
     
     def __init__(self, pdf_path: str):
         self.pdf_path = pdf_path
+        
+        # Validate file exists
+        if not os.path.exists(pdf_path):
+            raise FileNotFoundError(f"PDF file not found: {pdf_path}")
+        
+        if not os.path.isfile(pdf_path):
+            raise ValueError(f"Path is not a file: {pdf_path}")
+        
         self.reader = PdfReader(pdf_path)
         self.total_pages = len(self.reader.pages)
     
@@ -44,12 +53,19 @@ class PDFFormExtractor:
         """Convert page to base64 image for GPT-4o Vision"""
         from pdf2image import convert_from_path
         
-        images = convert_from_path(
-            self.pdf_path,
-            first_page=page_number + 1,
-            last_page=page_number + 1,
-            dpi=dpi
-        )
+        # Validate file exists before conversion
+        if not os.path.exists(self.pdf_path):
+            raise FileNotFoundError(f"PDF file not found: {self.pdf_path}")
+        
+        try:
+            images = convert_from_path(
+                self.pdf_path,
+                first_page=page_number + 1,
+                last_page=page_number + 1,
+                dpi=dpi
+            )
+        except Exception as e:
+            raise RuntimeError(f"Failed to convert PDF page to image: {str(e)}. Make sure poppler-utils is installed.")
         
         # Convert to base64
         import io

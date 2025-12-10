@@ -1,4 +1,4 @@
-# apps/pdf_processor/urls.py
+# apps/ai_doc_filler/urls.py
 
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter

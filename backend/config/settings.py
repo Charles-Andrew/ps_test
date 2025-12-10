@@ -45,7 +45,7 @@ INSTALLED_APPS = [
     'corsheaders',
     
     # Local apps
-    'apps.pdf_processor',
+    'apps.ai_doc_filler',
 ]
 
 MIDDLEWARE = [
@@ -166,9 +166,12 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
+# Fix deprecation warning for Celery 6.0+
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 # OpenAI
 OPENAI_API_KEY = config('OPENAI_API_KEY', default='your-openai-api-key-here')
+OPENAI_MODEL = config('OPENAI_MODEL', default='gpt-5-mini')
 
 # REST Framework
 REST_FRAMEWORK = {
@@ -198,7 +201,7 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
-        'apps.pdf_processor': {
+        'apps.ai_doc_filler': {
             'handlers': ['console'],
             'level': 'DEBUG',
             'propagate': False,
