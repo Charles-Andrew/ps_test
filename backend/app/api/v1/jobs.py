@@ -4,8 +4,8 @@ Processing job API endpoints
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from typing import List, Optional
-from app.models import Document, ProcessingJob
-from app.schemas import ProcessingJobResponse, ProcessingJobCreate, ProcessingJobWithDocument, DocumentResponse, ProcessingJobUpdate
+from app.models import Document, ProcessedDocuments
+from app.schemas import ProcessedDocumentsResponse, ProcessedDocumentsCreate, ProcessedDocumentsWithDocument, DocumentResponse, ProcessedDocumentsUpdate
 from app.tasks.pdf_processing import process_pdf_form
 from app.services.pdf_filler import PDFFormFiller
 from app.config import settings
@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
 
-@router.post("/", response_model=ProcessingJobResponse, status_code=201)
-async def create_job(job_data: ProcessingJobCreate):
+@router.post("/", response_model=ProcessedDocumentsResponse, status_code=201)
+async def create_job(job_data: ProcessedDocumentsCreate):
     """Start PDF form processing"""
     document_id = job_data.document_id
     page_number = job_data.page_number
@@ -38,7 +38,7 @@ async def create_job(job_data: ProcessingJobCreate):
         )
     
     # Create job
-    job = ProcessingJob(
+    job = ProcessedDocuments(
         document_id=document_id,
         page_number=page_number,
         user_context=user_context,
@@ -64,10 +64,10 @@ async def create_job(job_data: ProcessingJobCreate):
         job.status = 'pending'
         await job.save()
     
-    return ProcessingJobResponse.model_validate(job)
+    return ProcessedDocumentsResponse.model_validate(job)
 
 
-@router.get("/", response_model=List[ProcessingJobResponse])
+@router.get("/", response_model=List[ProcessedDocumentsResponse])
 async def list_jobs(skip: int = 0, limit: int = 100, document_id: Optional[str] = None, status: Optional[str] = None):
     """List processing jobs with pagination and optional filtering by document_id and status"""
     # Build filter conditions
@@ -79,18 +79,18 @@ async def list_jobs(skip: int = 0, limit: int = 100, document_id: Optional[str] 
     
     # Apply filters if any
     if filter_conditions:
-        query = ProcessingJob.find(filter_conditions)
+        query = ProcessedDocuments.find(filter_conditions)
     else:
-        query = ProcessingJob.find_all()
+        query = ProcessedDocuments.find_all()
     
-    jobs = await query.sort(-ProcessingJob.created_at).skip(skip).limit(limit).to_list()
-    return [ProcessingJobResponse.model_validate(job) for job in jobs]
+    jobs = await query.sort(-ProcessedDocuments.created_at).skip(skip).limit(limit).to_list()
+    return [ProcessedDocumentsResponse.model_validate(job) for job in jobs]
 
 
-@router.get("/{job_id}", response_model=ProcessingJobWithDocument)
+@router.get("/{job_id}", response_model=ProcessedDocumentsWithDocument)
 async def get_job(job_id: str):
     """Get a specific processing job with document details"""
-    job = await ProcessingJob.get(job_id)
+    job = await ProcessedDocuments.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     
@@ -103,13 +103,13 @@ async def get_job(job_id: str):
     job_dict = job.model_dump()
     job_dict['document'] = DocumentResponse.model_validate(document)
     
-    return ProcessingJobWithDocument.model_validate(job_dict)
+    return ProcessedDocumentsWithDocument.model_validate(job_dict)
 
 
-@router.patch("/{job_id}", response_model=ProcessingJobResponse)
-async def update_job(job_id: str, update_data: ProcessingJobUpdate):
+@router.patch("/{job_id}", response_model=ProcessedDocumentsResponse)
+async def update_job(job_id: str, update_data: ProcessedDocumentsUpdate):
     """Update job's filled_values and re-save the PDF file"""
-    job = await ProcessingJob.get(job_id)
+    job = await ProcessedDocuments.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     
@@ -169,7 +169,7 @@ async def update_job(job_id: str, update_data: ProcessingJobUpdate):
         logger.error(f"Failed to save PDF with updated values: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to save PDF: {str(e)}")
     
-    return ProcessingJobResponse.model_validate(job)
+    return ProcessedDocumentsResponse.model_validate(job)
 
 
 @router.get("/{job_id}/file/")
@@ -185,7 +185,7 @@ async def serve_job_pdf(job_id: str, request: Request):
         return response
     
     try:
-        job = await ProcessingJob.get(job_id)
+        job = await ProcessedDocuments.get(job_id)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
     except Exception:
@@ -311,7 +311,7 @@ async def serve_job_pdf(job_id: str, request: Request):
 @router.get("/{job_id}/download")
 async def download_filled_pdf(job_id: str):
     """Download filled PDF"""
-    job = await ProcessingJob.get(job_id)
+    job = await ProcessedDocuments.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     
@@ -351,7 +351,7 @@ async def download_filled_pdf(job_id: str):
 @router.delete("/{job_id}", status_code=204)
 async def delete_job(job_id: str):
     """Delete a processing job and its associated output file"""
-    job = await ProcessingJob.get(job_id)
+    job = await ProcessedDocuments.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     

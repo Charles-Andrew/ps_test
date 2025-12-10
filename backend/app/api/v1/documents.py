@@ -4,7 +4,7 @@ Document API endpoints
 from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from typing import List, Optional
-from app.models import Document
+from app.models import Document, ProcessedDocuments
 from app.schemas import DocumentResponse, DocumentCreate
 from app.config import settings
 from pypdf import PdfReader
@@ -98,21 +98,55 @@ async def get_document(document_id: str):
 
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(document_id: str):
-    """Delete a document"""
+    """Delete a document and all associated processing jobs and output files"""
     document = await Document.get(document_id)
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     
-    # Optionally delete the file
+    # Find all ProcessedDocuments records for this document
+    jobs = await ProcessedDocuments.find({'document_id': document_id}).to_list()
+    
+    # Delete all output files associated with jobs
+    for job in jobs:
+        if job.output_file_path and os.path.exists(job.output_file_path):
+            try:
+                os.remove(job.output_file_path)
+                logger.info(f"Deleted output file: {job.output_file_path}")
+            except OSError as e:
+                logger.warning(f"Failed to delete output file {job.output_file_path}: {e}")
+                # Continue even if file deletion fails
+    
+    # Delete the shared output file (filled_{document.id}.pdf)
+    output_dir = os.path.join(settings.MEDIA_ROOT, 'outputs')
+    shared_output_file = os.path.join(output_dir, f'filled_{document.id}.pdf')
+    if os.path.exists(shared_output_file):
+        try:
+            os.remove(shared_output_file)
+            logger.info(f"Deleted shared output file: {shared_output_file}")
+        except OSError as e:
+            logger.warning(f"Failed to delete shared output file {shared_output_file}: {e}")
+    
+    # Delete all ProcessedDocuments records
+    if jobs:
+        for job in jobs:
+            await job.delete()
+        logger.info(f"Deleted {len(jobs)} processing job(s) for document {document_id}")
+    
+    # Delete the original document file
     if document.file_path:
         file_path = os.path.join(settings.MEDIA_ROOT, document.file_path)
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
-            except OSError:
-                pass  # Continue even if file deletion fails
+                logger.info(f"Deleted document file: {file_path}")
+            except OSError as e:
+                logger.warning(f"Failed to delete document file {file_path}: {e}")
+                # Continue even if file deletion fails
     
+    # Delete the document record
     await document.delete()
+    logger.info(f"Deleted document {document_id}")
+    
     return None
 
 
