@@ -7,11 +7,11 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 ## Tech Stack
 
 ### Frontend
-- **React** (latest) - Modern UI framework
-- **React Router** - Client-side routing
+- **Next.js 16.0.7** - React framework with App Router
+- **React 19.2** - Modern UI framework
 - **Axios** - HTTP client for API communication
 - **React Dropzone** - File upload handling
-- **TailwindCSS** - Styling framework
+- **TailwindCSS 4.1** - Styling framework
 - **React-PDF** - PDF preview and page selection
 - **pnpm** - Fast, disk space efficient package manager
 
@@ -46,11 +46,12 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 
 ```
 ┌─────────────────────────────────────────────────┐
-│              React Frontend                     │
+│           Next.js 16 Frontend                  │
 │  - Upload Interface                             │
 │  - PDF Preview                                  │
 │  - Page Selection                               │
 │  - Field Mapping UI                             │
+│  - App Router (file-based routing)             │
 └─────────────────┬───────────────────────────────┘
                   │ REST API
 ┌─────────────────▼───────────────────────────────┐
@@ -420,21 +421,28 @@ pdf-form-filler/
 │   ├── requirements.txt
 │   └── manage.py
 │
-├── frontend/                    # React application
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── PDFUpload.jsx
-│   │   │   ├── PageSelector.jsx
-│   │   │   ├── FieldMapper.jsx
-│   │   │   └── PDFPreview.jsx
-│   │   ├── services/
-│   │   │   └── api.js
-│   │   ├── hooks/
-│   │   │   └── usePDFProcessor.js
-│   │   ├── App.jsx
-│   │   └── main.jsx
+├── frontend/                    # Next.js 16 application
+│   ├── app/                     # App Router
+│   │   ├── layout.jsx           # Root layout
+│   │   ├── page.jsx             # Home page
+│   │   ├── ai-doc-filler/       # Route pages
+│   │   │   └── page.jsx
+│   │   └── globals.css          # Global styles
+│   ├── components/              # React components
+│   │   ├── PDFUpload.jsx
+│   │   ├── PageSelector.jsx
+│   │   ├── FieldMapper.jsx
+│   │   ├── PDFPreview.jsx
+│   │   └── Navbar.jsx
+│   ├── hooks/                   # Custom React hooks
+│   │   └── usePDFProcessor.js
+│   ├── services/                # API service layer
+│   │   └── api.js
+│   ├── public/                  # Static assets
 │   ├── package.json
-│   └── vite.config.js
+│   ├── next.config.js           # Next.js configuration
+│   ├── tailwind.config.js
+│   └── jsconfig.json            # Path aliases
 │
 ├── .env
 ├── .gitignore
@@ -629,32 +637,30 @@ uv run python manage.py createsuperuser
 
 ### 5. Frontend Setup
 
-**Note: This project uses `pnpm` for Node.js package management. Ensure `pnpm` is installed before proceeding.**
+**Note: This project uses `pnpm` for Node.js package management and Next.js 16 for the frontend. Ensure `pnpm` is installed before proceeding.**
 
 ```bash
 # Open new terminal, navigate to project root
 cd ~/projects/pdf-form-filler
 
-# Create React app with Vite (using pnpm)
-pnpm create vite frontend --template react
+# Create Next.js app (using pnpm)
+pnpm create next-app@16.0.7 frontend
+# Select options:
+# - TypeScript? No (using JavaScript)
+# - ESLint? Yes
+# - Tailwind CSS? Yes
+# - App Router? Yes
+# - src/ directory? No (using root-level structure)
+# - import alias? @/*
+
 cd frontend
 
-# Install dependencies using pnpm
-pnpm install
-
 # Install additional packages using pnpm
-pnpm add axios react-dropzone react-pdf react-router-dom
+pnpm add axios react-dropzone react-pdf lucide-react
 
-# Install Tailwind CSS (dev dependencies)
-pnpm add -D tailwindcss postcss autoprefixer
-pnpm exec tailwindcss init -p
-
-# Install Lucide icons
-pnpm add lucide-react
-
-# Create .env file
-cat > .env << 'EOF'
-VITE_API_URL=http://localhost:8000
+# Create .env.local file
+cat > .env.local << 'EOF'
+NEXT_PUBLIC_API_URL=http://localhost:8000
 EOF
 
 # Configure Tailwind (update tailwind.config.js)
@@ -662,8 +668,9 @@ cat > tailwind.config.js << 'EOF'
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    "./app/**/*.{js,ts,jsx,tsx}",
+    "./components/**/*.{js,ts,jsx,tsx}",
+    "./hooks/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {},
@@ -672,11 +679,9 @@ export default {
 }
 EOF
 
-# Update src/index.css to include Tailwind
-cat > src/index.css << 'EOF'
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+# Update app/globals.css to include Tailwind
+cat > app/globals.css << 'EOF'
+@import "tailwindcss";
 EOF
 ```
 
@@ -686,29 +691,30 @@ EOF
 {
   "name": "pdf-form-filler-frontend",
   "version": "1.0.0",
-  "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
   },
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.21.1",
-    "axios": "^1.6.5",
-    "react-dropzone": "^14.2.3",
-    "react-pdf": "^7.7.0",
-    "lucide-react": "^0.303.0"
+    "next": "16.0.7",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "axios": "^1.13.2",
+    "react-dropzone": "^14.3.8",
+    "react-pdf": "^10.2.0",
+    "lucide-react": "^0.556.0"
   },
   "devDependencies": {
-    "@types/react": "^18.2.47",
-    "@types/react-dom": "^18.2.18",
-    "@vitejs/plugin-react": "^4.2.1",
-    "autoprefixer": "^10.4.16",
-    "postcss": "^8.4.33",
-    "tailwindcss": "^3.4.1",
-    "vite": "^5.0.11"
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@tailwindcss/postcss": "^4.1.17",
+    "autoprefixer": "^10.4.22",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "16.0.7",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.17"
   }
 }
 ```
@@ -736,11 +742,11 @@ cd ~/projects/pdf-form-filler/backend
 uv run python -m celery -A config beat -l info
 ```
 
-**Terminal 4 - React Frontend:**
+**Terminal 4 - Next.js Frontend:**
 ```bash
 cd ~/projects/pdf-form-filler/frontend
 pnpm run dev
-# Running at http://localhost:5173
+# Running at http://localhost:3000
 ```
 
 ### 8. Verify Installation
@@ -829,8 +835,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # CORS
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -1354,7 +1360,7 @@ pnpm run dev &
 
 echo "Application started!"
 echo "Backend: http://localhost:8000"
-echo "Frontend: http://localhost:5173"
+echo "Frontend: http://localhost:3000"
 ```
 
 Make it executable:

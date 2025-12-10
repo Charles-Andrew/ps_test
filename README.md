@@ -57,8 +57,11 @@ uv run python manage.py createsuperuser
 ```bash
 cd frontend
 
-# Dependencies are already installed via pnpm
-# .env file is already created with API URL
+# Install dependencies
+pnpm install
+
+# Create .env.local file (copy from .env.local.example if available)
+# Or create manually with: NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
 ### 5. Running the Application
@@ -78,11 +81,11 @@ cd backend
 uv run python -m celery -A config worker -l info
 ```
 
-**Terminal 3 - React Frontend:**
+**Terminal 3 - Next.js Frontend:**
 ```bash
 cd frontend
 pnpm run dev
-# Running at http://localhost:5173
+# Running at http://localhost:3000
 ```
 
 ### 6. Environment Variables
@@ -96,8 +99,8 @@ pnpm run dev
 - `OPENAI_API_KEY=your-openai-api-key-here` - **Update this with your OpenAI API key**
 - `OPENAI_MODEL=gpt-5-mini` - OpenAI model to use (default: gpt-5-mini)
 
-**Frontend (.env):**
-- `VITE_API_URL=http://localhost:8000` - Backend API URL
+**Frontend (.env.local):**
+- `NEXT_PUBLIC_API_URL=http://localhost:8000` - Backend API URL (must be prefixed with `NEXT_PUBLIC_` to be accessible in browser)
 
 ## Project Structure
 
@@ -113,11 +116,19 @@ pnpm run dev
 │   │       ├── tasks.py
 │   │       └── services/    # PDF processing services
 │   └── media/               # Uploaded files
-├── frontend/                # React frontend
-│   ├── src/
-│   │   ├── components/      # React components
-│   │   ├── services/        # API service layer
-│   │   └── hooks/           # Custom hooks
+├── frontend/                # Next.js 16 frontend
+│   ├── app/                 # App Router (Next.js routing)
+│   │   ├── layout.jsx       # Root layout
+│   │   ├── page.jsx          # Home page
+│   │   ├── ai-doc-filler/   # Route pages
+│   │   │   └── page.jsx
+│   │   └── globals.css       # Global styles
+│   ├── components/          # React components
+│   ├── hooks/               # Custom React hooks
+│   ├── services/            # API service layer
+│   ├── public/              # Static assets
+│   ├── next.config.js       # Next.js configuration
+│   └── package.json
 └── PRD.md                   # Project requirements document
 ```
 
