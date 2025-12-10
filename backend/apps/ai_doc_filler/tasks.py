@@ -91,14 +91,12 @@ def process_pdf_form(self, job_id: str):
         
         logger.info(f"Generated values for {len(filled_values)} fields")
         
-        # 3. Fill PDF
+        # 3. Fill PDF - overwrite the original file
         logger.info("Filling PDF form")
         filler = PDFFormFiller()
         
-        output_dir = os.path.join(settings.MEDIA_ROOT, 'outputs')
-        os.makedirs(output_dir, exist_ok=True)
-        output_filename = f"filled_{document.id}_{job.page_number}.pdf"
-        output_path = os.path.join(output_dir, output_filename)
+        # Use the original file path as the output path to overwrite it
+        output_path = input_path
         
         try:
             filler.fill_form(

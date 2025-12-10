@@ -5,12 +5,11 @@ import { usePDFProcessor } from '../hooks/usePDFProcessor';
 import PDFUpload from '../components/PDFUpload';
 import PDFPreview from '../components/PDFPreview';
 import PageSelector from '../components/PageSelector';
-import FieldMapper from '../components/FieldMapper';
 import { documentAPI } from '../services/api';
-import { FileText, RefreshCw, File, ArrowLeft } from 'lucide-react';
+import { FileText, RefreshCw, File, ArrowLeft, Loader2 } from 'lucide-react';
 
 function AiDocFiller() {
-  const { document, job, loading, error, uploadDocument, createJob, setDocumentData, reset } = usePDFProcessor();
+  const { document, job, loading, processing, error, uploadDocument, createJob, setDocumentData, reset } = usePDFProcessor();
   const [selectedPage, setSelectedPage] = useState('1');
   const [context, setContext] = useState('');
   const [uploadedDocuments, setUploadedDocuments] = useState([]);
@@ -196,14 +195,29 @@ function AiDocFiller() {
               <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
                 Document: {document.original_filename}
               </h2>
-              <PDFPreview
-                fileUrl={document.file_url ? `http://localhost:8000${document.file_url}` : `http://localhost:8000${document.file_path}`}
-                onPageSelect={(page) => {
-                  // PDFPreview passes 0-indexed page, convert to 1-indexed for user
-                  handlePageSelect((page + 1).toString());
-                }}
-                selectedPage={parsePageNumberForPreview(selectedPage)}
-              />
+              {processing ? (
+                <div className="border rounded-lg p-8 bg-white dark:bg-gray-800 flex flex-col items-center justify-center min-h-[600px]">
+                  <Loader2 className="h-12 w-12 animate-spin text-blue-500 mb-4" />
+                  <p className="text-gray-600 dark:text-gray-400">Processing PDF form...</p>
+                </div>
+              ) : (
+                <PDFPreview
+                  key={job?.completed_at || document.id}
+                  fileUrl={(() => {
+                    const baseUrl = document.file_url ? `http://localhost:8000${document.file_url}` : `http://localhost:8000${document.file_path}`;
+                    // Add cache-busting parameter to force refresh after processing
+                    const cacheBuster = job?.status === 'completed' && job?.completed_at 
+                      ? `?t=${new Date(job.completed_at).getTime()}` 
+                      : '';
+                    return `${baseUrl}${cacheBuster}`;
+                  })()}
+                  onPageSelect={(page) => {
+                    // PDFPreview passes 0-indexed page, convert to 1-indexed for user
+                    handlePageSelect((page + 1).toString());
+                  }}
+                  selectedPage={parsePageNumberForPreview(selectedPage)}
+                />
+              )}
             </div>
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
@@ -225,25 +239,24 @@ function AiDocFiller() {
                   placeholder="Provide any context about what to fill in the form..."
                   className="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   rows={3}
+                  disabled={processing}
                 />
               </div>
               <button
                 onClick={handleProcess}
-                disabled={loading}
-                className="mt-4 w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={loading || processing}
+                className="mt-4 w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                {loading ? 'Processing...' : 'Process Form'}
+                {processing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  'Process Form'
+                )}
               </button>
             </div>
-
-            {job && (
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-                <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
-                  Step 3: Processing Results
-                </h2>
-                <FieldMapper jobId={job.id} />
-              </div>
-            )}
           </div>
         )}
     </div>
