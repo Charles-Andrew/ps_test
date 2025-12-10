@@ -5,8 +5,10 @@ from fastapi import APIRouter, HTTPException
 from typing import List
 from app.models import KnowledgeBase, RAGDocument, DocumentChunk, ChatSession, ChatMessage
 from app.schemas import KnowledgeBaseCreate, KnowledgeBaseResponse
-from app.services.pinecone_service import delete_namespace, get_namespace_stats
+from app.services.pinecone_service import delete_namespace, delete_chunks, get_namespace_stats
+from app.config import settings
 from datetime import datetime
+import os
 import logging
 
 logger = logging.getLogger(__name__)
@@ -91,13 +93,34 @@ async def delete_knowledge_base(kb_id: str):
     ).to_list()
     
     for doc in documents:
-        # Delete chunks
+        # Delete chunks from database
         chunks = await DocumentChunk.find(
             DocumentChunk.document_id == doc.id
         ).to_list()
+        
+        # Delete chunks from Pinecone
+        chunk_ids = [chunk.id for chunk in chunks]
+        if chunk_ids:
+            try:
+                await delete_chunks(doc.user_id, doc.kb_id, chunk_ids)
+            except Exception as e:
+                logger.warning(f"Failed to delete chunks from Pinecone for document {doc.id}: {e}")
+        
+        # Delete chunks from database
         for chunk in chunks:
             await chunk.delete()
         
+        # Delete uploaded file
+        if doc.file_path:
+            file_path = os.path.join(settings.MEDIA_ROOT, doc.file_path)
+            if os.path.exists(file_path):
+                try:
+                    os.remove(file_path)
+                    logger.info(f"Deleted file: {file_path}")
+                except OSError as e:
+                    logger.warning(f"Failed to delete file {file_path}: {e}")
+        
+        # Delete document record
         await doc.delete()
     
     # Delete chat sessions
