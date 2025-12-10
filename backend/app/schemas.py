@@ -35,7 +35,7 @@ class DocumentCreate(BaseModel):
     file_size: int
 
 
-class ProcessingJobResponse(BaseModel):
+class ProcessedDocumentsResponse(BaseModel):
     """Processing job response schema"""
     id: str
     document_id: str
@@ -64,19 +64,19 @@ class ProcessingJobResponse(BaseModel):
         from_attributes = True
 
 
-class ProcessingJobCreate(BaseModel):
+class ProcessedDocumentsCreate(BaseModel):
     """Processing job creation schema"""
     document_id: str
     page_number: int
     context: str = ""
 
 
-class ProcessingJobWithDocument(ProcessingJobResponse):
+class ProcessedDocumentsWithDocument(ProcessedDocumentsResponse):
     """Processing job response with nested document"""
     document: DocumentResponse
 
 
-class ProcessingJobUpdate(BaseModel):
+class ProcessedDocumentsUpdate(BaseModel):
     """Processing job update schema for updating filled_values"""
     filled_values: Dict
 
