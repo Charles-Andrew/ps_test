@@ -399,7 +399,7 @@ pdf-form-filler/
 │   │   └── wsgi.py
 │   │
 │   ├── apps/
-│   │   └── pdf_processor/       # Main app
+│   │   └── ai_doc_filler/       # Main app
 │   │       ├── __init__.py
 │   │       ├── models.py        # Document, ProcessingJob models
 │   │       ├── serializers.py   # DRF serializers
@@ -543,7 +543,7 @@ mkdir pdf-form-filler
 cd pdf-form-filler
 
 # Create backend directory structure
-mkdir -p backend/config backend/apps/pdf_processor/services backend/media/{uploads,outputs}
+mkdir -p backend/config backend/apps/ai_doc_filler/services backend/media/{uploads,outputs}
 
 # Navigate to backend
 cd backend
@@ -617,7 +617,7 @@ EOF
 uv run django-admin startproject config .
 
 # Create app
-uv run python manage.py startapp pdf_processor apps/pdf_processor
+uv run python manage.py startapp ai_doc_filler apps/ai_doc_filler
 
 # Run migrations (after setting up models)
 uv run python manage.py makemigrations
@@ -727,13 +727,13 @@ uv run python manage.py runserver
 **Terminal 2 - Celery Worker:**
 ```bash
 cd ~/projects/pdf-form-filler/backend
-uv run celery -A config worker -l info
+uv run python -m celery -A config worker -l info
 ```
 
 **Terminal 3 - Celery Beat (Optional - for scheduled tasks):**
 ```bash
 cd ~/projects/pdf-form-filler/backend
-uv run celery -A config beat -l info
+uv run python -m celery -A config beat -l info
 ```
 
 **Terminal 4 - React Frontend:**
@@ -793,7 +793,7 @@ INSTALLED_APPS = [
     'corsheaders',
     
     # Local apps
-    'apps.pdf_processor',
+    'apps.ai_doc_filler',
 ]
 
 MIDDLEWARE = [
@@ -911,7 +911,7 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
-        'apps.pdf_processor': {
+        'apps.ai_doc_filler': {
             'handlers': ['console'],
             'level': 'DEBUG',
             'propagate': False,
@@ -961,7 +961,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('apps.pdf_processor.urls')),
+    path('api/', include('apps.ai_doc_filler.urls')),
 ]
 
 if settings.DEBUG:
@@ -971,7 +971,7 @@ if settings.DEBUG:
 ## Django Models
 
 ```python
-# apps/pdf_processor/models.py
+# apps/ai_doc_filler/models.py
 
 from django.db import models
 import uuid
@@ -1040,7 +1040,7 @@ class ProcessingJob(models.Model):
 ## Serializers
 
 ```python
-# apps/pdf_processor/serializers.py
+# apps/ai_doc_filler/serializers.py
 
 from rest_framework import serializers
 from .models import Document, ProcessingJob
@@ -1073,7 +1073,7 @@ class ProcessingJobSerializer(serializers.ModelSerializer):
 ## API Views
 
 ```python
-# apps/pdf_processor/views.py
+# apps/ai_doc_filler/views.py
 
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -1204,7 +1204,7 @@ class ProcessingJobViewSet(viewsets.ModelViewSet):
 ## URL Configuration
 
 ```python
-# apps/pdf_processor/urls.py
+# apps/ai_doc_filler/urls.py
 
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
@@ -1222,7 +1222,7 @@ urlpatterns = [
 ## Celery Tasks
 
 ```python
-# apps/pdf_processor/tasks.py
+# apps/ai_doc_filler/tasks.py
 
 from celery import shared_task
 from .models import ProcessingJob
@@ -1346,7 +1346,7 @@ uv run python manage.py migrate
 uv run python manage.py runserver &
 
 # Celery
-uv run celery -A config worker -l info &
+uv run python -m celery -A config worker -l info &
 
 # Frontend
 cd ../frontend

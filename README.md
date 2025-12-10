@@ -9,7 +9,6 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 - Python 3.11+
 - Node.js 18+
 - Redis 7+ (for Celery)
-- Poppler utils (for PDF image conversion)
 - uv (Python package manager)
 - pnpm (Node.js package manager)
 
@@ -17,11 +16,12 @@ An intelligent PDF form filling application that uses AI to analyze and automati
 
 ### 1. System Dependencies
 
-Run the system setup script:
-
+Run the system setup script (if available):
 ```bash
 bash setup-system.sh
 ```
+
+**Note:** The application uses text-based form field extraction and analysis, so no image conversion libraries (like poppler-utils) are required.
 
 ### 2. Database Setup
 
@@ -75,7 +75,7 @@ uv run python manage.py runserver
 **Terminal 2 - Celery Worker:**
 ```bash
 cd backend
-uv run celery -A config worker -l info
+uv run python -m celery -A config worker -l info
 ```
 
 **Terminal 3 - React Frontend:**
@@ -94,6 +94,7 @@ pnpm run dev
 - `DB_USER=pdfuser` - Database user
 - `DB_PASSWORD=your_secure_password` - Database password
 - `OPENAI_API_KEY=your-openai-api-key-here` - **Update this with your OpenAI API key**
+- `OPENAI_MODEL=gpt-5-mini` - OpenAI model to use (default: gpt-5-mini)
 
 **Frontend (.env):**
 - `VITE_API_URL=http://localhost:8000` - Backend API URL
@@ -105,7 +106,7 @@ pnpm run dev
 ├── backend/                 # Django backend
 │   ├── config/              # Django project settings
 │   ├── apps/
-│   │   └── pdf_processor/   # Main app
+│   │   └── ai_doc_filler/   # Main app
 │   │       ├── models.py
 │   │       ├── views.py
 │   │       ├── serializers.py
@@ -144,6 +145,7 @@ pnpm run dev
 - Verify CORS settings if frontend can't connect
 - Check Celery worker logs for processing errors
 - SQLite database is created automatically - no database server needed for development
+- If form fields are not detected: Ensure the PDF contains interactive form fields (not just text/images)
 
 ## Production Notes
 
