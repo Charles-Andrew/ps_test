@@ -45,6 +45,11 @@ export function usePDFProcessor() {
     }
   };
 
+  const setDocumentData = (doc) => {
+    setDocument(doc);
+    setError(null);
+  };
+
   const reset = () => {
     setDocument(null);
     setJob(null);
@@ -58,6 +63,7 @@ export function usePDFProcessor() {
     error,
     uploadDocument,
     createJob,
+    setDocumentData,
     reset,
   };
 }

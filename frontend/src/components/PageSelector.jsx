@@ -1,16 +1,34 @@
 // src/components/PageSelector.jsx
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FileText } from 'lucide-react';
 
 export default function PageSelector({ totalPages, selectedPage, onPageSelect }) {
-  const [page, setPage] = useState(selectedPage || 0);
+  const [pageInput, setPageInput] = useState(
+    typeof selectedPage === 'string' ? selectedPage : selectedPage?.toString() || '1'
+  );
 
-  const handlePageChange = (newPage) => {
-    if (newPage >= 0 && newPage < totalPages) {
-      setPage(newPage);
-      onPageSelect?.(newPage);
+  useEffect(() => {
+    // Update input when selectedPage changes externally
+    if (typeof selectedPage === 'string') {
+      setPageInput(selectedPage);
+    } else if (selectedPage !== undefined) {
+      setPageInput(selectedPage.toString());
     }
+  }, [selectedPage]);
+
+  const handlePageInputChange = (value) => {
+    setPageInput(value);
+    // Parse and validate pages (1-indexed: 1 to totalPages)
+    const pages = value
+      .split(',')
+      .map(p => p.trim())
+      .filter(p => p !== '')
+      .map(p => parseInt(p))
+      .filter(p => !isNaN(p) && p >= 1 && p <= totalPages);
+    
+    // Pass the input string to parent, but also validate
+    onPageSelect?.(value);
   };
 
   return (
@@ -18,40 +36,24 @@ export default function PageSelector({ totalPages, selectedPage, onPageSelect })
       <div className="flex items-center gap-2 mb-4">
         <FileText className="h-5 w-5 text-gray-600 dark:text-gray-300" />
         <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-          Select Page to Process
+          Select Page(s) to Process
         </h3>
       </div>
       
       <div className="flex items-center gap-4">
         <label className="text-sm text-gray-600 dark:text-gray-300">
-          Page:
+          Page(s):
         </label>
         <input
-          type="number"
-          min="0"
-          max={totalPages - 1}
-          value={page}
-          onChange={(e) => handlePageChange(parseInt(e.target.value) || 0)}
-          className="w-20 px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+          type="text"
+          value={pageInput}
+          onChange={(e) => handlePageInputChange(e.target.value)}
+          placeholder="e.g., 1 or 1,3,5"
+          className="flex-1 px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white"
         />
         <span className="text-sm text-gray-500 dark:text-gray-400">
-          of {totalPages} (0-indexed)
+          of {totalPages} (comma-separated)
         </span>
-      </div>
-
-      <div className="mt-4 flex gap-2">
-        <button
-          onClick={() => handlePageChange(0)}
-          className="px-4 py-2 text-sm bg-blue-500 text-white rounded hover:bg-blue-600"
-        >
-          First Page
-        </button>
-        <button
-          onClick={() => handlePageChange(totalPages - 1)}
-          className="px-4 py-2 text-sm bg-blue-500 text-white rounded hover:bg-blue-600"
-        >
-          Last Page
-        </button>
       </div>
     </div>
   );

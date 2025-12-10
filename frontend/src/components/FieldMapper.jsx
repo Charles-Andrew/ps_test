@@ -8,12 +8,17 @@ export default function FieldMapper({ jobId, onDownload }) {
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [polling, setPolling] = useState(true);
 
   useEffect(() => {
     if (!jobId) return;
 
+    let interval = null;
+    let isPolling = true;
+
     const fetchJob = async () => {
+      // Don't fetch if we've stopped polling
+      if (!isPolling) return;
+
       try {
         const response = await jobAPI.get(jobId);
         const jobData = response.data;
@@ -21,27 +26,39 @@ export default function FieldMapper({ jobId, onDownload }) {
 
         // Stop polling if job is completed or failed
         if (jobData.status === 'completed' || jobData.status === 'failed') {
-          setPolling(false);
+          isPolling = false;
+          if (interval) {
+            clearInterval(interval);
+            interval = null;
+          }
         }
       } catch (err) {
         setError(err.message);
-        setPolling(false);
+        isPolling = false;
+        if (interval) {
+          clearInterval(interval);
+          interval = null;
+        }
       } finally {
         setLoading(false);
       }
     };
 
+    // Initial fetch
     fetchJob();
 
-    // Poll every 2 seconds if job is still processing
-    const interval = polling
-      ? setInterval(fetchJob, 2000)
-      : null;
+    // Poll every 2 seconds while job is still processing
+    interval = setInterval(() => {
+      if (isPolling) {
+        fetchJob();
+      }
+    }, 2000);
 
     return () => {
+      isPolling = false;
       if (interval) clearInterval(interval);
     };
-  }, [jobId, polling]);
+  }, [jobId]);
 
   const handleDownload = async () => {
     try {
