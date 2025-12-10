@@ -71,7 +71,11 @@ uv sync
 # - OPENAI_API_KEY (required - update with your actual key)
 # - SECRET_KEY (for production, use a secure random key)
 
-# Example .env file:
+# Example .env file (copy from .env.example):
+# cp .env.example .env
+# Then edit .env and update the API keys
+
+# Or create manually:
 cat > .env << 'EOF'
 SECRET_KEY=your-secret-key-here
 DEBUG=True
@@ -79,6 +83,11 @@ MONGODB_URL=mongodb://localhost:27017
 DATABASE_NAME=pr_ai_document_services
 OPENAI_API_KEY=your-openai-api-key-here
 OPENAI_MODEL=gpt-5-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+OPENAI_EMBEDDING_DIM=1024
+PINECONE_API_KEY=your-pinecone-api-key-here
+PINECONE_ENVIRONMENT=us-east1-gcp
+PINECONE_INDEX_NAME=rag-assistant-2025
 CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
@@ -131,6 +140,11 @@ pnpm run dev
 - `DATABASE_NAME=pr_ai_document_services` - MongoDB database name
 - `OPENAI_API_KEY=your-openai-api-key-here` - **Required - Update with your OpenAI API key**
 - `OPENAI_MODEL=gpt-5-mini` - OpenAI model to use (default: gpt-5-mini)
+- `OPENAI_EMBEDDING_MODEL=text-embedding-3-small` - OpenAI embedding model for RAG (default: text-embedding-3-small)
+- `OPENAI_EMBEDDING_DIM=1024` - Embedding dimensions (default: 1024)
+- `PINECONE_API_KEY=your-pinecone-api-key-here` - **Required for RAG feature - Update with your Pinecone API key**
+- `PINECONE_ENVIRONMENT=us-east1-gcp` - Pinecone environment/region (default: us-east1-gcp)
+- `PINECONE_INDEX_NAME=rag-assistant-2025` - Pinecone index name (default: rag-assistant-2025)
 - `CELERY_BROKER_URL=redis://localhost:6379/0` - Redis broker URL for Celery
 - `CELERY_RESULT_BACKEND=redis://localhost:6379/0` - Redis result backend URL
 - `CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000` - Comma-separated list of allowed CORS origins
