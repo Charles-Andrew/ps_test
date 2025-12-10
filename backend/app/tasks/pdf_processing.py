@@ -8,7 +8,7 @@ from celery_app import app as celery_app
 from pymongo import AsyncMongoClient
 import asyncio
 from app.config import settings
-from app.models import Document, ProcessingJob
+from app.models import Document, ProcessedDocuments
 from app.services.pdf_extractor import PDFFormExtractor
 from app.services.ai_analyzer import OpenAIFormAnalyzer
 from app.services.pdf_filler import PDFFormFiller
@@ -45,11 +45,11 @@ async def _process_pdf_form_async(job_id: str):
         from beanie import init_beanie
         await init_beanie(
             database=db,
-            document_models=[Document, ProcessingJob]
+            document_models=[Document, ProcessedDocuments]
         )
         
         # Fetch job
-        job = await ProcessingJob.get(job_id)
+        job = await ProcessedDocuments.get(job_id)
         if not job:
             logger.error(f"Job {job_id} not found")
             return
@@ -191,7 +191,7 @@ async def _process_pdf_form_async(job_id: str):
         logger.error(f"Job {job_id} failed: {str(e)}", exc_info=True)
         
         try:
-            job = await ProcessingJob.get(job_id)
+            job = await ProcessedDocuments.get(job_id)
             if job:
                 job.status = 'failed'
                 job.error_message = str(e)
