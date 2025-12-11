@@ -1,6 +1,9 @@
-# PDF Form Filler
+# AI Document Services
 
-An intelligent PDF form filling application that uses AI to analyze and automatically populate PDF forms.
+An intelligent document processing platform with three main features:
+- **PDF Form Filler**: AI-powered automatic PDF form filling
+- **RAG Assistant**: Document-based question answering with vector search
+- **Document Evaluator**: AI-powered document evaluation and scoring
 
 ## Setup Instructions
 
@@ -92,7 +95,7 @@ OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 OPENAI_EMBEDDING_DIM=1024
 PINECONE_API_KEY=your-pinecone-api-key-here
 PINECONE_ENVIRONMENT=us-east1-gcp
-PINECONE_INDEX_NAME_RAG=pr-test-rag
+PINECONE_INDEX_NAME_RAG=rag-assistant-2025
 PINECONE_INDEX_NAME_DOC_EVALUATOR=pr-test-doc-evaluator
 CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
@@ -150,7 +153,8 @@ pnpm run dev
 - `OPENAI_EMBEDDING_DIM=1024` - Embedding dimensions (default: 1024)
 - `PINECONE_API_KEY=your-pinecone-api-key-here` - **Required for RAG and Document Evaluator features - Update with your Pinecone API key**
 - `PINECONE_ENVIRONMENT=us-east1-gcp` - Pinecone environment/region (default: us-east1-gcp)
-- `PINECONE_INDEX_NAME_RAG=pr-test-rag` - Pinecone index name for RAG feature (default: rag-assistant-2025)
+- `PINECONE_INDEX_NAME_RAG=rag-assistant-2025` - Pinecone index name for RAG feature (default: rag-assistant-2025)
+- `DSPY_OPTIMIZED_PROGRAM_PATH` - Optional path to DSPy optimized program (for advanced RAG features)
 - `PINECONE_INDEX_NAME_DOC_EVALUATOR=pr-test-doc-evaluator` - Pinecone index name for Document Evaluator feature
 - `CELERY_BROKER_URL=redis://localhost:6379/0` - Redis broker URL for Celery
 - `CELERY_RESULT_BACKEND=redis://localhost:6379/0` - Redis result backend URL
@@ -172,43 +176,79 @@ pnpm run dev
 │   │   ├── schemas.py       # Pydantic request/response schemas
 │   │   ├── api/             # API routes
 │   │   │   └── v1/          # API version 1
-│   │   │       ├── documents.py
-│   │   │       └── jobs.py
+│   │   │       ├── documents.py          # PDF Form Filler: document upload
+│   │   │       ├── jobs.py               # PDF Form Filler: processing jobs
+│   │   │       ├── knowledge_bases.py    # RAG: knowledge base management
+│   │   │       ├── rag_documents.py      # RAG: document upload & chunking
+│   │   │       ├── chat.py               # RAG: chat sessions & messages
+│   │   │       ├── evaluation_documents.py  # Document Evaluator: document upload
+│   │   │       └── document_evaluations.py   # Document Evaluator: evaluation jobs
 │   │   ├── services/        # Business logic services
-│   │   │   ├── pdf_extractor.py
-│   │   │   ├── ai_analyzer.py
-│   │   │   └── pdf_filler.py
+│   │   │   ├── pdf_extractor.py      # PDF Form Filler: field extraction
+│   │   │   ├── ai_analyzer.py        # PDF Form Filler: AI analysis
+│   │   │   ├── pdf_filler.py         # PDF Form Filler: form filling
+│   │   │   ├── rag_service.py        # RAG: query processing
+│   │   │   ├── embedding_service.py  # RAG: text embeddings
+│   │   │   ├── chunking_service.py   # RAG: document chunking
+│   │   │   ├── pinecone_service.py   # RAG & Evaluator: vector DB operations
+│   │   │   ├── document_evaluator.py  # Document Evaluator: evaluation logic
+│   │   │   └── criteria_extractor.py  # Document Evaluator: criteria extraction
 │   │   └── tasks/           # Celery tasks
-│   │       └── pdf_processing.py
+│   │       ├── pdf_processing.py         # PDF Form Filler: async processing
+│   │       └── document_evaluation.py    # Document Evaluator: async processing
 │   ├── celery_app.py        # Celery configuration
 │   └── media/               # Uploaded files
 ├── frontend/                # Next.js 16 frontend
 │   ├── app/                 # App Router (Next.js routing)
 │   │   ├── layout.jsx       # Root layout
-│   │   ├── page.jsx          # Home page
-│   │   ├── pdf-form-filler/   # Route pages
+│   │   ├── page.jsx         # Home page
+│   │   ├── pdf-form-filler/ # PDF Form Filler route
 │   │   │   └── page.jsx
-│   │   └── globals.css       # Global styles
+│   │   ├── rag/             # RAG Assistant route
+│   │   │   └── page.jsx
+│   │   ├── document-evaluator/  # Document Evaluator route
+│   │   │   └── page.jsx
+│   │   └── globals.css      # Global styles
 │   ├── components/          # React components
 │   ├── hooks/               # Custom React hooks
 │   ├── services/            # API service layer
 │   ├── public/              # Static assets
 │   ├── next.config.js       # Next.js configuration
 │   └── package.json
-└── PRD.md                   # Project requirements document
+└── PRDs/                    # Project requirements documents
+    └── RAG - PRD.md         # RAG feature PRD
 ```
 
 ## Usage
 
-1. Upload a PDF form via the web interface
-2. Select the page to process
-3. Optionally provide context about what to fill
-4. Click "Process Form"
-5. Wait for AI analysis and form filling
-6. Download the filled PDF
+### PDF Form Filler
+1. Navigate to `/pdf-form-filler`
+2. Upload a PDF form via the web interface
+3. Select the page to process
+4. Optionally provide context about what to fill
+5. Click "Process Form"
+6. Wait for AI analysis and form filling
+7. Download the filled PDF
+
+### RAG Assistant
+1. Navigate to `/rag`
+2. Create a knowledge base
+3. Upload documents to the knowledge base
+4. Wait for document processing and chunking
+5. Create a chat session
+6. Ask questions about your documents
+7. View citations and sources
+
+### Document Evaluator
+1. Navigate to `/document-evaluator`
+2. Upload Document A (requirements/criteria) and Document B (service offerings)
+3. Create an evaluation
+4. Wait for AI analysis and scoring
+5. View detailed evaluation results with scores and explanations
 
 ## API Endpoints
 
+### PDF Form Filler
 - `POST /api/v1/documents/` - Upload PDF document
 - `GET /api/v1/documents/` - List documents (with pagination: `?skip=0&limit=100`)
 - `GET /api/v1/documents/{id}` - Get document details
@@ -216,8 +256,42 @@ pnpm run dev
 - `DELETE /api/v1/documents/{id}` - Delete document
 - `POST /api/v1/jobs/` - Create processing job
 - `GET /api/v1/jobs/` - List jobs (with pagination: `?skip=0&limit=100`)
-- `GET /api/v1/jobs/{id}` - Get job status
+- `GET /api/v1/jobs/{id}` - Get job status with document details
+- `PATCH /api/v1/jobs/{id}` - Update job (e.g., retry failed job)
+- `GET /api/v1/jobs/{id}/file/` - Serve processed PDF file (with range request support)
 - `GET /api/v1/jobs/{id}/download` - Download filled PDF
+- `DELETE /api/v1/jobs/{id}` - Delete job
+
+### RAG Assistant
+- `POST /api/v1/knowledge-bases/` - Create knowledge base
+- `GET /api/v1/knowledge-bases/` - List knowledge bases
+- `GET /api/v1/knowledge-bases/{kb_id}` - Get knowledge base details
+- `PUT /api/v1/knowledge-bases/{kb_id}` - Update knowledge base
+- `DELETE /api/v1/knowledge-bases/{kb_id}` - Delete knowledge base
+- `POST /api/v1/rag-documents/` - Upload document to knowledge base
+- `GET /api/v1/rag-documents/` - List documents in knowledge base
+- `GET /api/v1/rag-documents/{doc_id}` - Get document details
+- `DELETE /api/v1/rag-documents/{doc_id}` - Delete document
+- `POST /api/v1/chat/sessions/` - Create chat session
+- `GET /api/v1/chat/sessions/` - List chat sessions
+- `GET /api/v1/chat/sessions/{session_id}` - Get chat session with messages
+- `POST /api/v1/chat/sessions/{session_id}/messages` - Send message and get response
+- `DELETE /api/v1/chat/sessions/{session_id}` - Delete chat session
+
+### Document Evaluator
+- `POST /api/v1/evaluation-documents/` - Upload evaluation document (with optional document_type: a or b)
+- `GET /api/v1/evaluation-documents/` - List evaluation documents
+- `GET /api/v1/evaluation-documents/{document_id}` - Get document details
+- `GET /api/v1/evaluation-documents/{document_id}/file/` - Serve PDF file
+- `DELETE /api/v1/evaluation-documents/{document_id}` - Delete document
+- `GET /api/v1/document-evaluations/active` - Get active evaluation (or create if none)
+- `POST /api/v1/document-evaluations/` - Create evaluation
+- `GET /api/v1/document-evaluations/` - List evaluations
+- `GET /api/v1/document-evaluations/{evaluation_id}` - Get evaluation details
+- `GET /api/v1/document-evaluations/{evaluation_id}/criteria` - Get extracted criteria
+- `POST /api/v1/document-evaluations/{evaluation_id}/retry` - Retry failed evaluation
+- `POST /api/v1/document-evaluations/{evaluation_id}/reanalyze` - Reanalyze evaluation
+- `DELETE /api/v1/document-evaluations/{evaluation_id}` - Delete evaluation
 
 **API Documentation:**
 - Swagger UI: http://localhost:8000/docs
@@ -234,11 +308,13 @@ This project has been migrated from Django to FastAPI with MongoDB. Key changes:
 - **Serializers**: Django serializers → Pydantic schemas
 - **Migrations**: Django migrations → No migrations (MongoDB is schema-less)
 
-All existing functionality has been preserved, including:
+All existing functionality has been preserved and extended, including:
 - PDF upload and management
 - AI-powered form field analysis
 - Async PDF processing with Celery
 - File serving with range request support
+- RAG document processing and chat
+- Document evaluation and scoring
 
 ## Troubleshooting
 
@@ -262,6 +338,12 @@ All existing functionality has been preserved, including:
   - If form fields are not detected: Ensure the PDF contains interactive form fields (not just text/images)
   - Check Celery worker logs for detailed error messages
   - Verify file paths are correct and files exist
+
+- **RAG/Document Evaluator Issues:**
+  - Ensure Pinecone API key is set correctly in `.env`
+  - Verify Pinecone index names match your Pinecone account
+  - Check that Pinecone indexes exist and are accessible
+  - Verify embedding model settings match your Pinecone index dimensions
 
 - **General:**
   - Check application logs for detailed error messages

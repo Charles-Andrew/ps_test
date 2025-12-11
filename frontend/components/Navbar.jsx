@@ -39,6 +39,16 @@ export default function Navbar() {
             >
               RAG Assistant
             </Link>
+            <Link
+              href="/document-evaluator"
+              className={`px-4 py-2 rounded transition-colors ${
+                pathname === '/document-evaluator' || pathname?.startsWith('/document-evaluator/')
+                  ? 'bg-blue-500 text-white'
+                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              Document Evaluator
+            </Link>
           </div>
         </div>
       </div>
