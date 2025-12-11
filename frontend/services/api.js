@@ -14,6 +14,10 @@ const api = axios.create({
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
+    // If data is FormData, remove default Content-Type to let browser set it with boundary
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {
@@ -27,21 +31,25 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    console.error('API Error:', error.response?.data || error.message);
+    // Only log non-404 errors (404s are handled gracefully in components)
+    if (error.response?.status !== 404) {
+      console.error('API Error:', error.response?.data || error.message);
+    }
     return Promise.reject(error);
   }
 );
 
 // API methods
 export const documentAPI = {
-  upload: (file) => {
+  upload: (file, documentType = null) => {
     const formData = new FormData();
     formData.append('file', file);
-    return api.post('/documents/', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    // Request interceptor will handle Content-Type automatically for FormData
+    // Add document_type as query parameter if provided
+    const url = documentType 
+      ? `/documents/?document_type=${documentType}`
+      : '/documents/';
+    return api.post(url, formData);
   },
   
   list: () => api.get('/documents/'),
@@ -74,6 +82,56 @@ export const jobAPI = {
   download: (id) => api.get(`/jobs/${id}/download`, {
     responseType: 'blob',
   }),
+};
+
+export const evaluationDocumentAPI = {
+  upload: (file, documentType = null, evaluationId = null) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    // Request interceptor will handle Content-Type automatically for FormData
+    // Add document_type and evaluation_id as query parameters if provided
+    const params = new URLSearchParams();
+    if (documentType) {
+      params.append('document_type', documentType);
+    }
+    if (evaluationId) {
+      params.append('evaluation_id', evaluationId);
+    }
+    const queryString = params.toString();
+    const url = queryString 
+      ? `/evaluation-documents/?${queryString}`
+      : '/evaluation-documents/';
+    return api.post(url, formData);
+  },
+  
+  list: (documentType = null) => {
+    const url = documentType 
+      ? `/evaluation-documents/?document_type=${documentType}`
+      : '/evaluation-documents/';
+    return api.get(url);
+  },
+  
+  get: (id) => api.get(`/evaluation-documents/${id}`),
+  
+  delete: (id) => api.delete(`/evaluation-documents/${id}`),
+};
+
+export const evaluationAPI = {
+  create: (data) => api.post('/document-evaluations/', data),
+  
+  get: (id) => api.get(`/document-evaluations/${id}`),
+  
+  getActive: () => api.get('/document-evaluations/active'),
+  
+  list: (skip = 0, limit = 100) => api.get(`/document-evaluations/?skip=${skip}&limit=${limit}`),
+  
+  getCriteria: (id) => api.get(`/document-evaluations/${id}/criteria`),
+  
+  retry: (id) => api.post(`/document-evaluations/${id}/retry`),
+  
+  reanalyze: (id) => api.post(`/document-evaluations/${id}/reanalyze`),
+  
+  delete: (id) => api.delete(`/document-evaluations/${id}`),
 };
 
 export default api;

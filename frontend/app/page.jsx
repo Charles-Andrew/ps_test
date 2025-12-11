@@ -27,13 +27,22 @@ export default function Home() {
             Transform your document workflow with intelligent AI-powered tools. 
             Upload, process, and manage your documents effortlessly.
           </p>
-          <Link
-            href="/pdf-form-filler"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
-          >
-            <Sparkles className="h-5 w-5" />
-            Get Started
-          </Link>
+          <div className="flex flex-wrap gap-4 justify-center">
+            <Link
+              href="/pdf-form-filler"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
+            >
+              <Sparkles className="h-5 w-5" />
+              PDF Form Filler
+            </Link>
+            <Link
+              href="/document-evaluator"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
+            >
+              <FileText className="h-5 w-5" />
+              Document Evaluator
+            </Link>
+          </div>
         </div>
 
         {/* Features Section */}
@@ -83,13 +92,22 @@ export default function Home() {
           <p className="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-8">
             Start processing your documents with AI today.
           </p>
-          <Link
-            href="/pdf-form-filler"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
-          >
-            Try PDF Form Filler
-            <Sparkles className="h-5 w-5" />
-          </Link>
+          <div className="flex flex-wrap gap-4 justify-center">
+            <Link
+              href="/pdf-form-filler"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
+            >
+              Try PDF Form Filler
+              <Sparkles className="h-5 w-5" />
+            </Link>
+            <Link
+              href="/document-evaluator"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white rounded-xl shadow-lg shadow-pink-500/30 hover:shadow-xl hover:shadow-pink-500/40 transition-all duration-300 text-lg font-semibold transform hover:scale-105"
+            >
+              Try Document Evaluator
+              <FileText className="h-5 w-5" />
+            </Link>
+          </div>
         </div>
       </div>
     </div>

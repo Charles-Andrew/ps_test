@@ -3,9 +3,9 @@
 import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Upload, AlertCircle } from 'lucide-react';
-import { documentAPI } from '@/services/api';
+import { documentAPI, evaluationDocumentAPI } from '@/services/api';
 
-export default function PDFUpload({ onUploadSuccess, onUploadError }) {
+export default function PDFUpload({ onUploadSuccess, onUploadError, useEvaluationAPI = false, documentType = null, evaluationId = null }) {
   const [uploadError, setUploadError] = useState(null);
 
   const onDrop = useCallback(async (acceptedFiles) => {
@@ -22,14 +22,23 @@ export default function PDFUpload({ onUploadSuccess, onUploadError }) {
 
     setUploadError(null);
     try {
-      const response = await documentAPI.upload(file);
+      let response;
+      if (useEvaluationAPI) {
+        // Use evaluationDocumentAPI for document evaluator
+        response = await evaluationDocumentAPI.upload(file, documentType, evaluationId);
+      } else {
+        // Use documentAPI for regular PDF filler
+        response = await documentAPI.upload(file, documentType);
+      }
+      // Pass the response data to the callback
+      // Note: For document evaluator, the parent should use this data directly, not upload again
       onUploadSuccess?.(response.data);
     } catch (error) {
       const errorMsg = error.response?.data?.error || error.message || 'Upload failed';
       setUploadError(errorMsg);
       onUploadError?.(error);
     }
-  }, [onUploadSuccess, onUploadError]);
+  }, [onUploadSuccess, onUploadError, useEvaluationAPI, documentType, evaluationId]);
 
   const onDropRejected = useCallback((fileRejections) => {
     const rejection = fileRejections[0];
