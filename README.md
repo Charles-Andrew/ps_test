@@ -51,8 +51,13 @@ redis-cli ping
 **MongoDB** - No migrations needed! MongoDB is schema-less, so the database and collections will be created automatically when you first run the application.
 
 The application will create:
-- Database: `pr_ai_document_services` (configurable via `DATABASE_NAME`)
-- Collections: `documents`, `processed_documents`
+- Database: `ai_document_services` (configurable via `DATABASE_NAME`)
+- Collections (organized by feature):
+  - **PDF Form Filler**: `pdf_form_documents`, `pdf_form_jobs`
+  - **RAG**: `rag_knowledge_bases`, `rag_documents`, `rag_document_chunks`, `rag_chat_sessions`, `rag_chat_messages`
+  - **Document Evaluator**: `eval_documents`, `eval_evaluations`, `eval_results`, `eval_chunks`
+
+**Collection Naming Convention**: All collections are prefixed with their feature name (`pdf_form_*`, `rag_*`, `eval_*`) for better organization and namespace separation.
 
 Indexes are automatically created by Beanie based on model definitions.
 
@@ -67,7 +72,7 @@ uv sync
 # Create .env file (copy from .env.example if available)
 # Update the following variables:
 # - MONGODB_URL (default: mongodb://localhost:27017)
-# - DATABASE_NAME (default: pr_ai_document_services)
+# - DATABASE_NAME (default: ai_document_services)
 # - OPENAI_API_KEY (required - update with your actual key)
 # - SECRET_KEY (for production, use a secure random key)
 
@@ -80,14 +85,15 @@ cat > .env << 'EOF'
 SECRET_KEY=your-secret-key-here
 DEBUG=True
 MONGODB_URL=mongodb://localhost:27017
-DATABASE_NAME=pr_ai_document_services
+DATABASE_NAME=ai_document_services
 OPENAI_API_KEY=your-openai-api-key-here
 OPENAI_MODEL=gpt-5-mini
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 OPENAI_EMBEDDING_DIM=1024
 PINECONE_API_KEY=your-pinecone-api-key-here
 PINECONE_ENVIRONMENT=us-east1-gcp
-PINECONE_INDEX_NAME=rag-assistant-2025
+PINECONE_INDEX_NAME_RAG=pr-test-rag
+PINECONE_INDEX_NAME_DOC_EVALUATOR=pr-test-doc-evaluator
 CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
@@ -137,14 +143,15 @@ pnpm run dev
 - `SECRET_KEY` - Secret key for application (use a secure random key in production)
 - `DEBUG=True` - Debug mode (set to False in production)
 - `MONGODB_URL=mongodb://localhost:27017` - MongoDB connection string
-- `DATABASE_NAME=pr_ai_document_services` - MongoDB database name
+- `DATABASE_NAME=ai_document_services` - MongoDB database name
 - `OPENAI_API_KEY=your-openai-api-key-here` - **Required - Update with your OpenAI API key**
 - `OPENAI_MODEL=gpt-5-mini` - OpenAI model to use (default: gpt-5-mini)
 - `OPENAI_EMBEDDING_MODEL=text-embedding-3-small` - OpenAI embedding model for RAG (default: text-embedding-3-small)
 - `OPENAI_EMBEDDING_DIM=1024` - Embedding dimensions (default: 1024)
-- `PINECONE_API_KEY=your-pinecone-api-key-here` - **Required for RAG feature - Update with your Pinecone API key**
+- `PINECONE_API_KEY=your-pinecone-api-key-here` - **Required for RAG and Document Evaluator features - Update with your Pinecone API key**
 - `PINECONE_ENVIRONMENT=us-east1-gcp` - Pinecone environment/region (default: us-east1-gcp)
-- `PINECONE_INDEX_NAME=rag-assistant-2025` - Pinecone index name (default: rag-assistant-2025)
+- `PINECONE_INDEX_NAME_RAG=pr-test-rag` - Pinecone index name for RAG feature (default: rag-assistant-2025)
+- `PINECONE_INDEX_NAME_DOC_EVALUATOR=pr-test-doc-evaluator` - Pinecone index name for Document Evaluator feature
 - `CELERY_BROKER_URL=redis://localhost:6379/0` - Redis broker URL for Celery
 - `CELERY_RESULT_BACKEND=redis://localhost:6379/0` - Redis result backend URL
 - `CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000` - Comma-separated list of allowed CORS origins
