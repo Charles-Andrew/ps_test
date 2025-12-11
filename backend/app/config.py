@@ -16,6 +16,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=True,
+        extra="ignore",  # Ignore extra environment variables that aren't in the model
     )
     
     # Base directory
@@ -27,7 +28,7 @@ class Settings(BaseSettings):
     
     # MongoDB
     MONGODB_URL: str = "mongodb://localhost:27017"
-    DATABASE_NAME: str = "pr_ai_document_services"
+    DATABASE_NAME: str = "ai_document_services"
     
     # CORS - can be comma-separated string or list
     CORS_ORIGINS: Union[str, List[str]] = "http://localhost:3000,http://127.0.0.1:3000"
@@ -46,7 +47,8 @@ class Settings(BaseSettings):
     # Pinecone
     PINECONE_API_KEY: str = ""
     PINECONE_ENVIRONMENT: str = "us-east1-gcp"
-    PINECONE_INDEX_NAME: str = "rag-assistant-2025"
+    PINECONE_INDEX_NAME_RAG: str = "rag-assistant-2025"
+    PINECONE_INDEX_NAME_DOC_EVALUATOR: str = "pr-test-doc-evaluator"
     
     # DSPy
     DSPY_OPTIMIZED_PROGRAM_PATH: Optional[str] = None

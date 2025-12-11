@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 # Global Pinecone client
 _pinecone_client: Optional[Pinecone] = None
 _pinecone_index = None
+_pinecone_index_doc_evaluator = None
 
 
 def get_pinecone_client() -> Pinecone:
@@ -34,32 +35,54 @@ def get_pinecone_client() -> Pinecone:
     return _pinecone_client
 
 
-def get_pinecone_index():
+def get_pinecone_index(index_type: str = "rag"):
     """
     Get Pinecone index
+    
+    Args:
+        index_type: "rag" for RAG index, "doc_evaluator" for document evaluator index
     
     ⚠️ IMPORTANT: Index creation should be done via CLI, not in application code.
     Use: pc index create -n <index-name> -m cosine -c aws -r us-east-1 --model llama-text-embed-v2 --field_map text=content
     """
-    global _pinecone_index
-    if _pinecone_index is None:
-        client = get_pinecone_client()
-        index_name = settings.PINECONE_INDEX_NAME
-        
-        # Check if index exists (for monitoring/validation only)
-        # Don't create indexes in application code - use CLI instead
-        if not client.has_index(index_name):
-            raise ValueError(
-                f"Index '{index_name}' does not exist. "
-                f"Please create it using the Pinecone CLI:\n"
-                f"pc index create -n {index_name} -m cosine -c aws -r us-east-1 "
-                f"--model llama-text-embed-v2 --field_map text=content"
-            )
-        
-        logger.info(f"Using Pinecone index: {index_name}")
-        _pinecone_index = client.Index(index_name)
+    global _pinecone_index, _pinecone_index_doc_evaluator
     
-    return _pinecone_index
+    # Select which index to use
+    if index_type == "doc_evaluator":
+        if _pinecone_index_doc_evaluator is None:
+            client = get_pinecone_client()
+            index_name = settings.PINECONE_INDEX_NAME_DOC_EVALUATOR
+            
+            if not client.has_index(index_name):
+                raise ValueError(
+                    f"Index '{index_name}' does not exist. "
+                    f"Please create it using the Pinecone CLI:\n"
+                    f"pc index create -n {index_name} -m cosine -c aws -r us-east-1 "
+                    f"--model llama-text-embed-v2 --field_map text=content"
+                )
+            
+            logger.info(f"Using Pinecone index: {index_name}")
+            _pinecone_index_doc_evaluator = client.Index(index_name)
+        
+        return _pinecone_index_doc_evaluator
+    else:
+        # Default to RAG index
+        if _pinecone_index is None:
+            client = get_pinecone_client()
+            index_name = settings.PINECONE_INDEX_NAME_RAG
+            
+            if not client.has_index(index_name):
+                raise ValueError(
+                    f"Index '{index_name}' does not exist. "
+                    f"Please create it using the Pinecone CLI:\n"
+                    f"pc index create -n {index_name} -m cosine -c aws -r us-east-1 "
+                    f"--model llama-text-embed-v2 --field_map text=content"
+                )
+            
+            logger.info(f"Using Pinecone index: {index_name}")
+            _pinecone_index = client.Index(index_name)
+        
+        return _pinecone_index
 
 
 def get_namespace(user_id: str, kb_id: str) -> str:
@@ -96,7 +119,8 @@ async def upsert_chunks(
     user_id: str,
     kb_id: str,
     chunks: List[Dict],
-    embeddings: Optional[List[List[float]]] = None
+    embeddings: Optional[List[List[float]]] = None,
+    index_type: str = "rag"
 ) -> None:
     """
     Upsert document chunks to Pinecone using integrated embeddings (best practice)
@@ -110,6 +134,7 @@ async def upsert_chunks(
             - Additional metadata fields (flat structure only, no nested objects)
         embeddings: Optional - if provided, uses manual embeddings (not recommended)
                    If None, uses integrated embeddings (recommended)
+        index_type: "rag" for RAG index, "doc_evaluator" for document evaluator index
     
     Best Practices:
     - Use integrated embeddings (set embeddings=None)
@@ -119,7 +144,7 @@ async def upsert_chunks(
     """
     import asyncio
     
-    index = get_pinecone_index()
+    index = get_pinecone_index(index_type)
     namespace = get_namespace(user_id, kb_id)
     
     # Prepare records for upsert
@@ -200,7 +225,8 @@ async def search(
     query_text: str,
     top_k: int = 5,
     filter: Optional[Dict] = None,
-    use_reranking: bool = True
+    use_reranking: bool = True,
+    index_type: str = "rag"
 ) -> List[Dict]:
     """
     Search Pinecone for similar chunks using semantic search with reranking (best practice)
@@ -212,6 +238,7 @@ async def search(
         top_k: Number of results to return (after reranking)
         filter: Optional metadata filter (flat structure only)
         use_reranking: Whether to use reranking (recommended for production)
+        index_type: "rag" for RAG index, "doc_evaluator" for document evaluator index
         
     Returns:
         List of matching chunks with scores and metadata
@@ -223,7 +250,7 @@ async def search(
     """
     import asyncio
     
-    index = get_pinecone_index()
+    index = get_pinecone_index(index_type)
     namespace = get_namespace(user_id, kb_id)
     
     # Build query dict
@@ -319,7 +346,8 @@ async def query(
     kb_id: str,
     query_text: str,
     top_k: int = 6,
-    filter: Optional[Dict] = None
+    filter: Optional[Dict] = None,
+    index_type: str = "rag"
 ) -> List[Dict]:
     """
     Legacy query method - redirects to search() with reranking
@@ -327,14 +355,14 @@ async def query(
     ⚠️ Deprecated: Use search() instead for best practices
     """
     logger.warning("query() is deprecated - use search() instead")
-    return await search(user_id, kb_id, query_text, top_k, filter, use_reranking=True)
+    return await search(user_id, kb_id, query_text, top_k, filter, use_reranking=True, index_type=index_type)
 
 
-async def delete_namespace(user_id: str, kb_id: str) -> None:
+async def delete_namespace(user_id: str, kb_id: str, index_type: str = "rag") -> None:
     """Delete all vectors in a namespace"""
     import asyncio
     
-    index = get_pinecone_index()
+    index = get_pinecone_index(index_type)
     namespace = get_namespace(user_id, kb_id)
     
     loop = asyncio.get_event_loop()
@@ -349,11 +377,11 @@ async def delete_namespace(user_id: str, kb_id: str) -> None:
     logger.info(f"Deleted namespace: {namespace}")
 
 
-async def delete_chunks(user_id: str, kb_id: str, chunk_ids: List[str]) -> None:
+async def delete_chunks(user_id: str, kb_id: str, chunk_ids: List[str], index_type: str = "rag") -> None:
     """Delete specific chunks from Pinecone"""
     import asyncio
     
-    index = get_pinecone_index()
+    index = get_pinecone_index(index_type)
     namespace = get_namespace(user_id, kb_id)
     
     loop = asyncio.get_event_loop()
@@ -368,11 +396,11 @@ async def delete_chunks(user_id: str, kb_id: str, chunk_ids: List[str]) -> None:
     logger.info(f"Deleted {len(chunk_ids)} chunks from namespace {namespace}")
 
 
-async def get_namespace_stats(user_id: str, kb_id: str) -> Dict:
+async def get_namespace_stats(user_id: str, kb_id: str, index_type: str = "rag") -> Dict:
     """Get statistics for a namespace"""
     import asyncio
     
-    index = get_pinecone_index()
+    index = get_pinecone_index(index_type)
     namespace = get_namespace(user_id, kb_id)
     
     loop = asyncio.get_event_loop()

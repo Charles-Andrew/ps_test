@@ -186,3 +186,86 @@ class ChatSessionWithMessages(ChatSessionResponse):
     """Chat session with messages"""
     messages: List[ChatResponse] = []
 
+
+# Document Evaluation Schemas
+
+class EvaluationDocumentResponse(BaseModel):
+    """Evaluation document response schema"""
+    id: str
+    original_filename: str
+    file_path: str
+    uploaded_at: datetime
+    total_pages: int
+    file_size: int
+    document_type: Optional[str] = None
+    
+    @computed_field
+    @property
+    def file_url(self) -> str:
+        """Convert file_path to URL-accessible path"""
+        return f"/api/v1/evaluation-documents/{self.id}/file/"
+    
+    class Config:
+        from_attributes = True
+
+
+class EvaluationDocumentCreate(BaseModel):
+    """Evaluation document creation schema (for internal use)"""
+    original_filename: str
+    file_path: str
+    total_pages: int
+    file_size: int
+    document_type: Optional[str] = None
+
+
+class EvaluationCriterion(BaseModel):
+    """Evaluation criterion schema"""
+    name: str
+    description: str
+    weight: Optional[float] = 1.0  # Optional weight for weighted scoring
+
+
+class EvaluationResultResponse(BaseModel):
+    """Evaluation result response schema"""
+    id: str
+    evaluation_id: str
+    criterion_name: str
+    criterion_description: str
+    score: float
+    explanation: str
+    highlights: Dict
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class DocumentEvaluationCreate(BaseModel):
+    """Document evaluation creation schema"""
+    doc_a_id: Optional[str] = None  # Document A (requirements/criteria) - optional initially
+    doc_b_id: Optional[str] = None  # Document B (service offerings) - optional initially
+
+
+class DocumentEvaluationResponse(BaseModel):
+    """Document evaluation response schema"""
+    id: str
+    doc_a_id: Optional[str] = None
+    doc_b_id: Optional[str] = None
+    user_id: str
+    status: str
+    session_status: str  # Session lifecycle status (active/completed)
+    service_needs: List[str]
+    evaluation_criteria: List[Dict]
+    overall_score: Optional[float] = None
+    criterion_scores: Dict[str, float]
+    created_at: datetime
+    updated_at: datetime
+    completed_at: Optional[datetime] = None
+    error_message: str = ""
+    
+    # Nested results
+    results: List[EvaluationResultResponse] = []
+    
+    class Config:
+        from_attributes = True
+

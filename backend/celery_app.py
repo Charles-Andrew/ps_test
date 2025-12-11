@@ -5,7 +5,7 @@ from celery import Celery
 from app.config import settings
 
 # Create Celery app
-app = Celery('pdf_form_filler')
+app = Celery('ai_document_services')
 
 # Configure Celery
 app.conf.update(

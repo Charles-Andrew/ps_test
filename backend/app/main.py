@@ -23,7 +23,7 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.database import init_db, close_db
-from app.api.v1 import documents, jobs, knowledge_bases, rag_documents, chat
+from app.api.v1 import documents, jobs, knowledge_bases, rag_documents, chat, document_evaluations, evaluation_documents
 
 # Import Celery app to ensure it's initialized
 # This ensures the Celery connection is established when FastAPI starts
@@ -108,6 +108,8 @@ app.include_router(jobs.router)
 app.include_router(knowledge_bases.router)
 app.include_router(rag_documents.router)
 app.include_router(chat.router)
+app.include_router(evaluation_documents.router)
+app.include_router(document_evaluations.router)
 
 # Mount static files for media
 if settings.MEDIA_ROOT:

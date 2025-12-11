@@ -11,8 +11,12 @@ from app.models import (
     KnowledgeBase,
     RAGDocument,
     DocumentChunk,
+    EvaluationChunk,
     ChatSession,
-    ChatMessage
+    ChatMessage,
+    EvaluationDocument,
+    DocumentEvaluation,
+    EvaluationResult
 )
 import logging
 import dns.resolver
@@ -105,22 +109,30 @@ async def init_db():
         logger.error(f"Failed to connect to MongoDB: {e}")
         raise
     
+    # Log the database name being used (helps debug configuration issues)
+    db_name = settings.DATABASE_NAME
+    logger.info(f"Using database name: {db_name}")
+    
     # Initialize Beanie with document models
     # Beanie should work with AsyncMongoClient as it has a similar interface
     await init_beanie(
-        database=client[settings.DATABASE_NAME],
+        database=client[db_name],
         document_models=[
             Document, 
             ProcessedDocuments,
             KnowledgeBase,
             RAGDocument,
             DocumentChunk,
+            EvaluationChunk,
             ChatSession,
-            ChatMessage
+            ChatMessage,
+            EvaluationDocument,
+            DocumentEvaluation,
+            EvaluationResult
         ]
     )
     
-    logger.info(f"Initialized Beanie with database: {settings.DATABASE_NAME}")
+    logger.info(f"Initialized Beanie with database: {db_name}")
     
     return client
 

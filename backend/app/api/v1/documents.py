@@ -1,9 +1,9 @@
 """
 Document API endpoints
 """
-from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Response
+from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Response, Query
 from fastapi.responses import FileResponse, StreamingResponse
-from typing import List, Optional
+from typing import List, Optional, Literal
 from app.models import Document, ProcessedDocuments
 from app.schemas import DocumentResponse, DocumentCreate
 from app.config import settings
@@ -11,6 +11,7 @@ from pypdf import PdfReader
 import os
 import warnings
 import logging
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -27,15 +28,40 @@ except ImportError:
 
 
 @router.post("/", response_model=DocumentResponse, status_code=201)
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(
+    file: UploadFile = File(...),
+    document_type: Optional[Literal["a", "b", "A", "B"]] = Query(None, description="Document type for evaluation (a or b). Used to organize files into separate folders.")
+):
     """Upload PDF document"""
     if not file.filename or not file.filename.endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
     
-    # Save file
-    upload_dir = os.path.join(settings.MEDIA_ROOT, 'uploads')
+    # Determine upload directory based on document type
+    base_upload_dir = os.path.join(settings.MEDIA_ROOT, 'uploads')
+    
+    # If document_type is specified, create subfolder for organization
+    if document_type:
+        # Normalize to lowercase
+        doc_type = document_type.lower()
+        if doc_type == 'a':
+            upload_dir = os.path.join(base_upload_dir, 'document_a')
+        elif doc_type == 'b':
+            upload_dir = os.path.join(base_upload_dir, 'document_b')
+        else:
+            upload_dir = base_upload_dir
+    else:
+        upload_dir = base_upload_dir
+    
     os.makedirs(upload_dir, exist_ok=True)
-    file_path = os.path.join(upload_dir, file.filename)
+    
+    # Generate unique filename to prevent overwrites
+    # Use UUID to ensure uniqueness while preserving original filename for display
+    document_id = str(uuid.uuid4())
+    original_name, ext = os.path.splitext(file.filename)
+    # Sanitize filename to prevent path traversal issues
+    safe_original_name = "".join(c for c in original_name if c.isalnum() or c in (' ', '-', '_', '.'))[:100]
+    unique_filename = f"{document_id}_{safe_original_name}{ext}"
+    file_path = os.path.join(upload_dir, unique_filename)
     
     try:
         # Save uploaded file
@@ -68,8 +94,9 @@ async def upload_document(file: UploadFile = File(...)):
     relative_path = os.path.relpath(file_path, settings.MEDIA_ROOT)
     relative_path = relative_path.replace('\\', '/')  # Normalize for URLs
     
-    # Create document
+    # Create document with the pre-generated ID
     document = Document(
+        id=document_id,
         original_filename=file.filename,
         file_path=relative_path,
         total_pages=total_pages,

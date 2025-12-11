@@ -29,7 +29,7 @@ def get_dspy_lm():
         _dspy_lm = dspy.LM(
             model=model_name,
             api_key=settings.OPENAI_API_KEY,
-            temperature=1.0,
+            temperature=1.0,  # Required for reasoning models
             max_tokens=16000
         )
         dspy.configure(lm=_dspy_lm)
@@ -151,7 +151,7 @@ async def query_rag(
     
     # Generate answer using DSPy
     rag_module = OptimizedRAG(num_passages=num_passages)
-    answer = rag_module.forward(context=context, question=question, conversation_history=conversation_history)
+    answer = rag_module(context=context, question=question, conversation_history=conversation_history)
     
     # Prepare citations
     citations = []
