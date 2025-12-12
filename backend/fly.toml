@@ -1,0 +1,30 @@
+# fly.toml for backend app
+app = "ps-test-backend"
+primary_region = "sin"
+
+[build]
+
+[env]
+  PORT = "8000"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[processes]
+  app = "uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+  worker = "uv run python -m celery -A celery_app worker -l info"
+
+[[vm]]
+  memory_mb = 1024
+  cpu_kind = "shared"
+  cpus = 1
+
+[[mounts]]
+  source = "media_data"
+  destination = "/app/media"
+
