@@ -244,7 +244,7 @@ async def _process_pdf_form_async(job_id: str):
         await client.close()
 
 
-@celery_app.task(bind=True, max_retries=3)
+@celery_app.task(bind=True, max_retries=3, acks_late=True)
 def process_pdf_form(self, job_id: str):
     """
     Celery task wrapper to process PDF form

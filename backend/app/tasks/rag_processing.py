@@ -249,7 +249,7 @@ async def _process_rag_document_async(document_id: str):
         await client.close()
 
 
-@celery_app.task(bind=True, max_retries=3)
+@celery_app.task(bind=True, max_retries=3, acks_late=True)
 def process_rag_document(self, document_id: str):
     """
     Celery task wrapper to process RAG document

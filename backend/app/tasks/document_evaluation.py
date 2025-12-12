@@ -850,7 +850,7 @@ async def _reanalyze_evaluation_async(evaluation_id: str):
         await client.close()
 
 
-@celery_app.task(bind=True, max_retries=3)
+@celery_app.task(bind=True, max_retries=3, acks_late=True)
 def process_document_evaluation(self, evaluation_id: str):
     """
     Celery task wrapper to process document evaluation
@@ -866,7 +866,7 @@ def process_document_evaluation(self, evaluation_id: str):
         raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
 
 
-@celery_app.task(bind=True, max_retries=3)
+@celery_app.task(bind=True, max_retries=3, acks_late=True)
 def reanalyze_document_evaluation(self, evaluation_id: str):
     """
     Celery task wrapper to re-analyze document evaluation using existing chunks

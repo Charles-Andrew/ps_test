@@ -22,6 +22,11 @@ app.conf.update(
     result_serializer=settings.CELERY_RESULT_SERIALIZER,
     timezone=settings.CELERY_TIMEZONE,
     broker_connection_retry_on_startup=settings.CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP,
+    # Task recovery settings for long-running tasks
+    task_acks_late=True,  # Acknowledge tasks only after completion (prevents task loss on worker shutdown)
+    worker_prefetch_multiplier=1,  # Don't hoard tasks - process one at a time
+    task_reject_on_worker_lost=True,  # Requeue tasks if worker dies unexpectedly
+    worker_max_tasks_per_child=50,  # Prevent memory leaks by recycling workers periodically
 )
 
 # Autodiscover tasks - this will import and register all tasks in app.tasks
