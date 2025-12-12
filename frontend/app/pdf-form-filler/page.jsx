@@ -5,7 +5,7 @@ import { usePDFProcessor } from '@/hooks/usePDFProcessor';
 import PDFUpload from '@/components/PDFUpload';
 import dynamic from 'next/dynamic';
 import PageSelector from '@/components/PageSelector';
-import { documentAPI, jobAPI } from '@/services/api';
+import { documentAPI, jobAPI, API_URL } from '@/services/api';
 import { FileText, RefreshCw, File, ArrowLeft, Loader2, CheckCircle2, Trash2, Download } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 
@@ -457,7 +457,7 @@ export default function AiDocFiller() {
                       if (selectedJobId) {
                         const selectedJob = completedJobs.find(j => j.id === selectedJobId);
                         if (selectedJob?.output_file_url) {
-                          const baseUrl = `http://localhost:8000${selectedJob.output_file_url}`;
+                          const baseUrl = `${API_URL}${selectedJob.output_file_url}`;
                           const cacheBuster = selectedJob.completed_at 
                             ? `?t=${new Date(selectedJob.completed_at).getTime()}` 
                             : '';
@@ -466,7 +466,7 @@ export default function AiDocFiller() {
                       }
                       
                       // Otherwise, use document file URL
-                      const baseUrl = document.file_url ? `http://localhost:8000${document.file_url}` : `http://localhost:8000${document.file_path}`;
+                      const baseUrl = document.file_url ? `${API_URL}${document.file_url}` : `${API_URL}${document.file_path}`;
                       // Add cache-busting parameter to force refresh after processing completes
                       // Use completed_at timestamp to ensure we get the updated PDF
                       const cacheBuster = job?.status === 'completed' && job?.completed_at 
