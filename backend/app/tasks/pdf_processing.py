@@ -78,11 +78,49 @@ async def _process_pdf_form_async(job_id: str):
         
         # Normalize the path
         input_path = os.path.normpath(input_path)
-        logger.info(f"Resolved file path - stored: {document.file_path}, resolved: {input_path}, MEDIA_ROOT: {settings.MEDIA_ROOT}")
+        
+        # Enhanced logging for debugging
+        logger.info(f"Resolved file path - stored: {document.file_path}, resolved: {input_path}")
+        logger.info(f"MEDIA_ROOT: {settings.MEDIA_ROOT}, MEDIA_ROOT exists: {os.path.exists(settings.MEDIA_ROOT)}")
+        logger.info(f"MEDIA_ROOT is absolute: {os.path.isabs(settings.MEDIA_ROOT)}")
+        
+        # Check if MEDIA_ROOT directory exists
+        if not os.path.exists(settings.MEDIA_ROOT):
+            error_msg = f"MEDIA_ROOT directory does not exist: {settings.MEDIA_ROOT}. Volume may not be mounted."
+            logger.error(error_msg)
+            job.status = 'failed'
+            job.error_message = error_msg
+            job.updated_at = datetime.utcnow()
+            await job.save()
+            return
+        
+        # Check if parent directory exists, create it if it doesn't
+        input_dir = os.path.dirname(input_path)
+        if not os.path.exists(input_dir):
+            logger.warning(f"Upload directory does not exist: {input_dir}. Creating it now.")
+            try:
+                os.makedirs(input_dir, exist_ok=True)
+                logger.info(f"Created upload directory: {input_dir}")
+            except OSError as e:
+                error_msg = f"Failed to create upload directory {input_dir}: {str(e)}"
+                logger.error(error_msg)
+                job.status = 'failed'
+                job.error_message = error_msg
+                job.updated_at = datetime.utcnow()
+                await job.save()
+                return
         
         # Validate file exists
         if not os.path.exists(input_path):
-            error_msg = f"Input file not found: {input_path}"
+            # List files in the directory for debugging
+            try:
+                files_in_dir = os.listdir(input_dir)
+                logger.error(f"File not found: {input_path}")
+                logger.error(f"Files in directory {input_dir}: {files_in_dir[:10]}")  # Show first 10 files
+            except Exception as e:
+                logger.error(f"Could not list directory {input_dir}: {e}")
+            
+            error_msg = f"Input file not found: {input_path}. File may have been uploaded to a different machine instance."
             logger.error(error_msg)
             job.status = 'failed'
             job.error_message = error_msg

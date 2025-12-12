@@ -2,7 +2,12 @@
 Celery configuration for FastAPI application
 """
 from celery import Celery
+from celery.signals import worker_ready
 from app.config import settings
+import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Create Celery app
 app = Celery('ai_document_services')
@@ -21,6 +26,38 @@ app.conf.update(
 
 # Autodiscover tasks - this will import and register all tasks in app.tasks
 app.autodiscover_tasks(['app.tasks'], force=True)
+
+
+@worker_ready.connect
+def create_media_directories(**kwargs):
+    """
+    Create media directories when Celery worker starts.
+    This ensures directories exist even if worker runs on a different machine than the API server.
+    """
+    try:
+        # Ensure MEDIA_ROOT exists
+        if not os.path.exists(settings.MEDIA_ROOT):
+            os.makedirs(settings.MEDIA_ROOT, exist_ok=True)
+            logger.info(f"Created MEDIA_ROOT directory: {settings.MEDIA_ROOT}")
+        
+        # Create common subdirectories
+        common_dirs = [
+            os.path.join(settings.MEDIA_ROOT, 'uploads'),
+            os.path.join(settings.MEDIA_ROOT, 'uploads', 'document_a'),
+            os.path.join(settings.MEDIA_ROOT, 'uploads', 'document_b'),
+            os.path.join(settings.MEDIA_ROOT, 'outputs'),
+            os.path.join(settings.MEDIA_ROOT, 'evaluation_uploads'),
+            os.path.join(settings.MEDIA_ROOT, 'rag_documents'),
+        ]
+        
+        for directory in common_dirs:
+            if not os.path.exists(directory):
+                os.makedirs(directory, exist_ok=True)
+                logger.info(f"Created directory: {directory}")
+        
+        logger.info("Media directories initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to create media directories: {e}", exc_info=True)
 
 
 @app.task(bind=True, ignore_result=True)
