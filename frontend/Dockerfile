@@ -23,11 +23,16 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Set environment variable for build (will be overridden at runtime)
-ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# Set environment variable for Next.js build
+# Accept build argument for API URL
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
+# Debug: Print the API URL being used (remove after verification)
+RUN echo "Building with NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}"
 
 # Build Next.js application
+# NEXT_PUBLIC_API_URL will be embedded into the bundle at build time
 RUN pnpm run build
 
 # Production image, copy all the files and run next

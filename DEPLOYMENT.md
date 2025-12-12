@@ -85,6 +85,11 @@ fly scale vm shared-cpu-1x --memory 1024 --app ps-test-backend
 fly volumes create media_data --size 10 --region sin --app ps-test-backend
 ```
 
+**Important**: The volume is mounted at `/app/media` and `MEDIA_ROOT` is set to `/app/media` in `fly.toml`. 
+If you scale to multiple machines, each machine has its own volume instance, so files uploaded on one machine 
+won't be accessible from another. For production, consider using a shared storage solution (S3, etc.) or 
+ensure all processes run on the same machine.
+
 ### 5. Set Secrets
 
 ```bash
@@ -115,12 +120,48 @@ fly secrets set DEBUG=False --app ps-test-backend
 fly deploy --app ps-test-backend
 ```
 
-### 7. Scale Worker (Optional)
+### 7. Process Configuration (Using Supervisord)
+
+**Solution**: The application uses **supervisord** (recommended by Fly.io) to run both the FastAPI server and Celery worker on the same machine. This ensures they share the same volume and can access the same files.
+
+**How it works:**
+- **Supervisord** is a process manager that runs both processes in the same container
+- Both `uvicorn` (FastAPI) and `celery` worker run concurrently on the same machine
+- They share the `/app/media` volume, so files uploaded by FastAPI are accessible to Celery
+- Supervisord provides automatic restarts and centralized logging
+
+**Configuration files:**
+- `supervisord.conf` - Defines both processes
+- `Dockerfile` - Installs supervisord and copies config
+- `fly.toml` - Uses supervisord as the entry point
+
+**To verify it's working:**
 
 ```bash
-# Scale worker process if needed
-fly scale count worker=2 --app ps-test-backend
+# Check that only app process machines exist (not separate worker machines)
+fly machines list --app ps-test-backend
+
+# Check logs to see both processes running
+fly logs --app ps-test-backend --process app
+# You should see logs from both uvicorn and celery worker
 ```
+
+**If you need separate machines later (for scaling with shared storage):**
+
+1. Update `fly.toml` to define separate processes:
+   ```toml
+   [processes]
+     app = "uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+     worker = "uv run python -m celery -A celery_app worker -l info"
+   ```
+
+2. Implement shared storage (S3/R2) for file access between machines
+
+3. Update code to upload/download files from shared storage instead of local filesystem
+
+4. Scale separately: `fly scale count app=1 worker=1 --app ps-test-backend`
+
+**Reference**: [Fly.io Multiple Processes Guide](https://fly.io/docs/app-guides/multiple-processes/)
 
 ## Update Frontend API URL
 
@@ -185,13 +226,54 @@ fly scale count app=2 --app ps-test-backend
 fly scale count worker=2 --app ps-test-backend
 ```
 
-## Troubleshooting
+## Understanding Fly.io Machines
+
+### Stopped Machines (Standby)
+
+When you deploy, you may see extra machines that are **stopped**. These are **standby machines** created by Fly.io for high availability:
+
+- **Purpose**: Automatically start if the primary machine fails (failover)
+- **Resource Usage**: They don't consume CPU/memory when stopped (only storage)
+- **Cost**: Minimal - you only pay for the storage, not compute resources
+- **Action Needed**: **No action required** - this is normal Fly.io behavior
+
+**Example output:**
+```
+MACHINE ID    STATE    ROLE    PROCESS    REGION
+abc123        started  primary app        sin
+def456        stopped  standby app        sin
+ghi789        started  primary worker     sin
+jkl012        stopped  standby worker     sin
+```
 
 ### Check Machine Status
 
 ```bash
+# List all machines for an app
 fly machines list --app ps-test-backend
+
+# List only running machines
+fly machines list --app ps-test-backend --state started
+
+# List only stopped machines
+fly machines list --app ps-test-backend --state stopped
 ```
+
+### Remove Standby Machines (Optional)
+
+If you want to remove standby machines to reduce storage costs:
+
+```bash
+# List machines to see IDs
+fly machines list --app ps-test-backend
+
+# Remove a specific stopped machine (replace MACHINE_ID)
+fly machines destroy MACHINE_ID --app ps-test-backend --force
+```
+
+**Note**: Removing standby machines reduces high availability. Fly.io may recreate them on the next deploy.
+
+## Troubleshooting
 
 ### SSH into Machine
 
@@ -229,6 +311,8 @@ fly apps restart ps-test-backend
 ## Notes
 
 - The backend uses a persistent volume for media files at `/app/media`
+- `MEDIA_ROOT` is set to `/app/media` in `fly.toml` to ensure correct path resolution
+- **Important**: If you scale to multiple machines, each machine has its own volume instance. Files uploaded on one machine won't be accessible from workers on another machine. Consider using shared storage (S3, etc.) for multi-machine deployments.
 - Both apps use auto-scaling (min_machines_running = 0) to save costs
 - CORS is configured to allow requests from the frontend app
 - The Celery worker runs as a separate process in the backend app

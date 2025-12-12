@@ -3,9 +3,16 @@ app = "ps-test-frontend"
 primary_region = "sin"
 
 [build]
+  # Pass NEXT_PUBLIC_API_URL as Docker build argument
+  # This is required because Next.js embeds NEXT_PUBLIC_* vars at build time
+
+[build.args]
+  NEXT_PUBLIC_API_URL = "https://ps-test-backend.fly.dev"
 
 [env]
   PORT = "3000"
+  # Note: NEXT_PUBLIC_API_URL is build-time only, but keeping here for reference
+  NEXT_PUBLIC_API_URL = "https://ps-test-backend.fly.dev"
 
 [http_service]
   internal_port = 3000
