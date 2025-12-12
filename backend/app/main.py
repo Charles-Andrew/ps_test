@@ -134,3 +134,13 @@ async def health_check():
     """Health check endpoint"""
     return {"status": "healthy"}
 
+
+@app.get("/health/keepalive")
+async def keepalive():
+    """
+    Keep-alive endpoint for long-running tasks.
+    Tasks can ping this endpoint periodically during execution to prevent
+    Fly.io from autostopping the machine during active task processing.
+    """
+    return {"status": "alive", "message": "Machine is active"}
+
